@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<p class="hero-kicker mb-1">Billing</p>
+<h1 class="page-title mb-4">{{ title }}</h1>
+
+{% if not form.customer.field.queryset.exists %}
+<div class="alert alert-info">You have no customers yet. <a href="{% url 'billing:customer_create' %}">Add a customer</a> first.</div>
+{% endif %}
+
+<form method="post" id="invoice-form" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+
+  <div class="card mb-4">
+    <div class="card-body p-4">
+      <h2 class="h5 mb-3">Invoice details</h2>
+      <div class="row">
+        <div class="col-md-6">{% include 'partials/_field.html' with field=form.customer %}</div>
+        <div class="col-md-6">{% include 'partials/_field.html' with field=form.status %}</div>
+        <div class="col-md-4">{% include 'partials/_field.html' with field=form.issue_date %}</div>
+        <div class="col-md-4">{% include 'partials/_field.html' with field=form.due_date %}</div>
+        <div class="col-md-4">{% include 'partials/_field.html' with field=form.tax_rate %}</div>
+      </div>
+      {% include 'partials/_field.html' with field=form.notes %}
+    </div>
+  </div>
+
+  <div class="card mb-4">
+    <div class="card-body p-4">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="h5 mb-0">Line items</h2>
+        <button type="button" id="add-item" class="btn btn-sm btn-ghost">Add line</button>
+      </div>
+      {{ formset.management_form }}
+      {% if formset.non_form_errors %}<div class="alert alert-danger">{{ formset.non_form_errors }}</div>{% endif %}
+      <div class="table-responsive">
+        <table class="table align-middle">
+          <thead><tr><th>Description</th><th>Qty</th><th>Unit price</th><th class="text-end">Line total</th><th></th></tr></thead>
+          <tbody id="items-body">
+            {% for iform in formset %}{% include 'billing/_item_row.html' with iform=iform %}{% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <template id="empty-form-template">{% include 'billing/_item_row.html' with iform=formset.empty_form %}</template>
+
+      <div class="row justify-content-end">
+        <div class="col-md-5 col-lg-4">
+          <table class="table table-sm mb-1">
+            <tr><td>Subtotal</td><td class="text-end">&#8369;<span id="js-subtotal">0.00</span></td></tr>
+            <tr><td>Tax</td><td class="text-end">&#8369;<span id="js-tax">0.00</span></td></tr>
+            <tr class="fw-bold"><td>Total</td><td class="text-end">&#8369;<span id="js-total">0.00</span></td></tr>
+          </table>
+          <div class="form-text">Totals are recalculated by the server when you save.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <button type="submit" class="btn btn-primary">Save invoice</button>
+  <a class="btn btn-ghost" href="{% if invoice %}{{ invoice.get_absolute_url }}{% else %}{% url 'billing:invoice_list' %}{% endif %}">Cancel</a>
+</form>
+{% endblock %}

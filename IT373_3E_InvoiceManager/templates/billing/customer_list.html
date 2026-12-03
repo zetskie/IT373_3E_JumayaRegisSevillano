@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% block title %}Customers{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <p class="hero-kicker mb-1">Directory</p>
+    <h1 class="page-title mb-0">Customers</h1>
+  </div>
+  <a class="btn btn-primary" href="{% url 'billing:customer_create' %}">Add customer</a>
+</div>
+
+<form method="get" class="filter-bar row g-2 align-items-center mb-4">
+  <div class="col-sm-8 col-md-6">
+    <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Search by name, email or phone">
+  </div>
+  <div class="col-auto">
+    <button class="btn btn-ghost" type="submit">Search</button>
+    {% if q %}<a class="btn btn-link" href="{% url 'billing:customer_list' %}">Clear</a>{% endif %}
+  </div>
+</form>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr><th>Name</th><th>Email</th><th>Phone</th>{% if user.is_staff %}<th>Owner</th>{% endif %}<th class="text-end">Invoices</th><th class="text-end">Actions</th></tr>
+      </thead>
+      <tbody>
+        {% for customer in page_obj %}
+        <tr>
+          <td>
+            <a href="{{ customer.get_absolute_url }}" class="d-inline-flex align-items-center gap-2">
+              <span class="avatar">{{ customer.initials }}</span>
+              {{ customer.name }}
+            </a>
+          </td>
+          <td>{{ customer.email|default:"-" }}</td>
+          <td>{{ customer.phone|default:"-" }}</td>
+          {% if user.is_staff %}<td>{{ customer.owner.username }}</td>{% endif %}
+          <td class="text-end">{{ customer.invoice_count }}</td>
+          <td class="text-end text-nowrap">
+            <a class="btn btn-sm btn-ghost" href="{% url 'billing:customer_update' customer.pk %}">Edit</a>
+            <a class="btn btn-sm btn-outline-danger" href="{% url 'billing:customer_delete' customer.pk %}">Delete</a>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="text-center text-body-secondary py-5">No customers found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% include 'partials/_pagination.html' %}
+{% endblock %}

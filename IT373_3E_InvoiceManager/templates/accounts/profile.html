@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+{% block title %}My profile{% endblock %}
+{% block content %}
+<p class="hero-kicker mb-1">Account</p>
+<h1 class="page-title mb-4">My profile</h1>
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-body p-4">
+        <div class="d-flex align-items-center gap-3 mb-3">
+          <span class="avatar-lg avatar avatar-user">{{ user.first_name|default:user.username|slice:":1"|upper }}</span>
+          <div>
+            <div class="fw-bold">{{ user.get_full_name|default:user.username }}</div>
+            <div class="text-body-secondary small">{{ user.email }}</div>
+          </div>
+        </div>
+        <dl class="row mb-0">
+          <dt class="col-5 text-body-secondary">Username</dt><dd class="col-7">{{ user.username }}</dd>
+          <dt class="col-5 text-body-secondary">Role</dt>
+          <dd class="col-7">{% if user.is_staff %}<span class="badge text-bg-primary">Admin</span> sees all records{% else %}<span class="badge text-bg-secondary">User</span> sees own records only{% endif %}</dd>
+          <dt class="col-5 text-body-secondary">Customers</dt><dd class="col-7">{{ customer_count }}</dd>
+          <dt class="col-5 text-body-secondary">Invoices</dt><dd class="col-7">{{ invoice_count }}</dd>
+          <dt class="col-5 text-body-secondary">Joined</dt><dd class="col-7">{{ user.date_joined|date:"M d, Y" }}</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="card">
+      <div class="card-body p-4">
+        <h2 class="h5">Edit details</h2>
+        <form method="post" novalidate>
+          {% csrf_token %}
+          {% include 'partials/_field.html' with field=form.first_name %}
+          {% include 'partials/_field.html' with field=form.last_name %}
+          {% include 'partials/_field.html' with field=form.email %}
+          <button type="submit" class="btn btn-primary">Save changes</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

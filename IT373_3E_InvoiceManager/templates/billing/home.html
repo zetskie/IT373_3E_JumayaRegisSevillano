@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% block title %}Welcome{% endblock %}
+{% block content %}
+<section class="hero text-center">
+  <p class="hero-kicker mb-3">Billing, simplified</p>
+  <h1 class="page-title mb-3">Keep every invoice in one calm place</h1>
+  <p class="lead mx-auto text-body-secondary" style="max-width: 620px;">
+    Customers, line items, tax and payment status — tracked locally, with a dashboard that shows
+    what is outstanding, overdue and due soon.
+  </p>
+  <div class="d-flex justify-content-center gap-2 mt-4">
+    <a class="btn btn-primary btn-lg" href="{% url 'accounts:register' %}">Get started</a>
+    <a class="btn btn-ghost btn-lg" href="{% url 'accounts:login' %}">Log in</a>
+  </div>
+</section>
+<div class="row g-3 mt-4">
+  <div class="col-md-4"><div class="kpi-card h-100"><div class="kpi-label">Customers</div><h2 class="h5 mt-2">People you bill</h2><p class="mb-0 text-body-secondary">Add, search and keep contact details next to their invoices.</p></div></div>
+  <div class="col-md-4"><div class="kpi-card h-100"><div class="kpi-label">Invoices</div><h2 class="h5 mt-2">Totals you can trust</h2><p class="mb-0 text-body-secondary">Line items, tax rate, subtotal and total are calculated for you.</p></div></div>
+  <div class="col-md-4"><div class="kpi-card h-100"><div class="kpi-label">Status</div><h2 class="h5 mt-2">See what is due</h2><p class="mb-0 text-body-secondary">Draft, unpaid, paid or overdue, summarised on the dashboard.</p></div></div>
+</div>
+<p class="text-center text-body-secondary small mt-4">No payment processing and no official tax compliance claims.</p>
+{% endblock %}

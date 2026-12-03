@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+{% block title %}Invoice history{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <p class="hero-kicker mb-1">History</p>
+    <h1 class="page-title mb-0">Invoices</h1>
+  </div>
+  <a class="btn btn-primary" href="{% url 'billing:invoice_create' %}">Create an invoice</a>
+</div>
+
+<form method="get" class="filter-bar row g-2 align-items-center mb-4">
+  <div class="col-sm-6 col-md-5">
+    <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Search number or customer">
+  </div>
+  <div class="col-sm-4 col-md-3">
+    <select name="status" class="form-select" aria-label="Filter by status">
+      <option value="">All statuses</option>
+      {% for value, label in statuses %}
+      <option value="{{ value }}" {% if value == status %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-auto">
+    <button class="btn btn-ghost" type="submit">Filter</button>
+    {% if q or status %}<a class="btn btn-link" href="{% url 'billing:invoice_list' %}">Clear</a>{% endif %}
+  </div>
+</form>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr><th>Number</th><th>Customer</th><th>Issued</th><th>Due</th>{% if user.is_staff %}<th>Owner</th>{% endif %}<th>Status</th><th class="text-end">Total</th><th class="text-end">Actions</th></tr>
+      </thead>
+      <tbody>
+        {% for invoice in page_obj %}
+        <tr>
+          <td><a href="{{ invoice.get_absolute_url }}">{{ invoice.number }}</a></td>
+          <td>
+            <div class="d-flex align-items-center gap-2">
+              <span class="avatar">{{ invoice.customer.initials }}</span>
+              {{ invoice.customer.name }}
+            </div>
+          </td>
+          <td>{{ invoice.issue_date|date:"M d, Y" }}</td>
+          <td>{{ invoice.due_date|date:"M d, Y" }}</td>
+          {% if user.is_staff %}<td>{{ invoice.owner.username }}</td>{% endif %}
+          <td><span class="badge {{ invoice.badge_class }}">{{ invoice.get_status_display }}</span></td>
+          <td class="text-end fw-semibold">&#8369;{{ invoice.total|floatformat:"2g" }}</td>
+          <td class="text-end text-nowrap">
+            <a class="btn btn-sm btn-ghost" href="{% url 'billing:invoice_update' invoice.pk %}">Edit</a>
+            <a class="btn btn-sm btn-outline-danger" href="{% url 'billing:invoice_delete' invoice.pk %}">Delete</a>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" class="text-center text-body-secondary py-5">No invoices found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% include 'partials/_pagination.html' %}
+{% endblock %}

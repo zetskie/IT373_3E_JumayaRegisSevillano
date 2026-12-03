@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+{% block title %}{{ customer.name }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div class="d-flex align-items-center gap-3">
+    <span class="avatar-lg avatar">{{ customer.initials }}</span>
+    <div>
+      <p class="hero-kicker mb-1">Customer</p>
+      <h1 class="page-title mb-0">{{ customer.name }}</h1>
+    </div>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-ghost" href="{% url 'billing:customer_update' customer.pk %}">Edit</a>
+    <a class="btn btn-outline-danger" href="{% url 'billing:customer_delete' customer.pk %}">Delete</a>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="card">
+      <div class="card-body p-4">
+        <h2 class="h5">Contact details</h2>
+        <dl class="mb-0">
+          <dt class="text-body-secondary small">Email</dt><dd>{{ customer.email|default:"-" }}</dd>
+          <dt class="text-body-secondary small">Phone</dt><dd>{{ customer.phone|default:"-" }}</dd>
+          <dt class="text-body-secondary small">Address</dt><dd>{{ customer.address|default:"-"|linebreaksbr }}</dd>
+          <dt class="text-body-secondary small">Added</dt><dd class="mb-0">{{ customer.created_at|date:"M d, Y" }}</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-8">
+    <div class="card">
+      <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h2 class="h5 mb-0">Invoice history</h2>
+          <a class="btn btn-sm btn-primary" href="{% url 'billing:invoice_create' %}">New invoice</a>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead><tr><th>Number</th><th>Issued</th><th>Due</th><th>Status</th><th class="text-end">Total</th></tr></thead>
+            <tbody>
+              {% for invoice in invoices %}
+              <tr>
+                <td><a href="{{ invoice.get_absolute_url }}">{{ invoice.number }}</a></td>
+                <td>{{ invoice.issue_date|date:"M d, Y" }}</td>
+                <td>{{ invoice.due_date|date:"M d, Y" }}</td>
+                <td><span class="badge {{ invoice.badge_class }}">{{ invoice.get_status_display }}</span></td>
+                <td class="text-end">&#8369;{{ invoice.total|floatformat:"2g" }}</td>
+              </tr>
+              {% empty %}
+              <tr><td colspan="5" class="text-center text-body-secondary py-3">No invoices for this customer yet.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

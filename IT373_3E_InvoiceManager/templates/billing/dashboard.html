@@ -1,0 +1,171 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+  <div>
+    <p class="hero-kicker mb-1">Overview</p>
+    <h1 class="page-title mb-0">Invoices</h1>
+  </div>
+  <div class="toolbar">
+    <a class="btn btn-ghost" href="{% url 'billing:customer_create' %}">Add customer</a>
+    <a class="btn btn-primary" href="{% url 'billing:invoice_create' %}">Create an invoice</a>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3">
+    <div class="kpi-card accent">
+      <div class="kpi-label">Outstanding</div>
+      <div class="kpi-value">&#8369;{{ outstanding|floatformat:"2g" }}</div>
+      <div class="kpi-meta">Unpaid + overdue · {{ invoice_count }} invoices</div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="kpi-card">
+      <div class="kpi-label">Overdue</div>
+      <div class="kpi-value">&#8369;{{ overdue_amount|floatformat:"2g" }}</div>
+      <div class="kpi-meta">Needs follow-up</div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="kpi-card">
+      <div class="kpi-label">Due within 30 days</div>
+      <div class="kpi-value">&#8369;{{ due_soon_amount|floatformat:"2g" }}</div>
+      <div class="kpi-meta">Coming due</div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="kpi-card">
+      <div class="kpi-label">Avg. time to get paid</div>
+      <div class="kpi-value">{{ avg_days_to_pay }} <span class="fs-6 fw-semibold">days</span></div>
+      <div class="kpi-meta">Paid &#8369;{{ paid_amount|floatformat:"2g" }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="panel-light h-100">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="h5 mb-0">Unpaid invoices</h2>
+        <a class="small" href="{% url 'billing:invoice_list' %}?status=unpaid">View all</a>
+      </div>
+      {% for invoice in unpaid_invoices %}
+      <a class="invoice-row" href="{{ invoice.get_absolute_url }}">
+        <span class="avatar">{{ invoice.customer.initials }}</span>
+        <div class="min-w-0">
+          <div class="fw-semibold text-truncate">{{ invoice.customer.name }}</div>
+          <div class="muted small">{{ invoice.number }}
+            {% if invoice.status == 'overdue' %}· {{ invoice.days_overdue }}d overdue
+            {% elif invoice.days_until_due >= 0 %}· due in {{ invoice.days_until_due }}d
+            {% endif %}
+          </div>
+        </div>
+        <span class="badge {{ invoice.badge_class }}">{{ invoice.get_status_display }}</span>
+        <span class="amount">&#8369;{{ invoice.total|floatformat:"2g" }}</span>
+      </a>
+      {% empty %}
+      <p class="muted mb-0 py-4 text-center">Nothing outstanding. Nice work.</p>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-body p-4">
+        {% if snapshot %}
+        <div class="d-flex justify-content-between align-items-start gap-3 mb-3">
+          <div>
+            <div class="text-body-secondary small">Invoice details</div>
+            <h2 class="h4 mb-1">{{ snapshot.number }}</h2>
+            <span class="badge {{ snapshot.badge_class }}">{{ snapshot.get_status_display }}</span>
+          </div>
+          <div class="text-end">
+            <div class="text-body-secondary small">Customer</div>
+            <div class="d-flex align-items-center gap-2 justify-content-end">
+              <span class="avatar">{{ snapshot.customer.initials }}</span>
+              <span class="fw-semibold">{{ snapshot.customer.name }}</span>
+            </div>
+          </div>
+        </div>
+        <div class="snapshot-grid mb-3">
+          <div class="mini-stat">
+            <div class="label">Total</div>
+            <div class="value">&#8369;{{ snapshot.total|floatformat:"2g" }}</div>
+          </div>
+          <div class="mini-stat">
+            <div class="label">Tax</div>
+            <div class="value">&#8369;{{ snapshot.tax_amount|floatformat:"2g" }}</div>
+          </div>
+          <div class="mini-stat">
+            <div class="label">Issue date</div>
+            <div class="value fs-6">{{ snapshot.issue_date|date:"M d, Y" }}</div>
+          </div>
+          <div class="mini-stat">
+            <div class="label">Due date</div>
+            <div class="value fs-6">{{ snapshot.due_date|date:"M d, Y" }}</div>
+          </div>
+        </div>
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <div class="text-body-secondary small">Balance due</div>
+            <div class="fs-5 fw-bold">{% if snapshot.status == 'paid' %}&#8369;0.00{% else %}&#8369;{{ snapshot.total|floatformat:"2g" }}{% endif %}</div>
+          </div>
+          <a class="btn btn-primary" href="{{ snapshot.get_absolute_url }}">Open invoice</a>
+        </div>
+        {% else %}
+        <p class="text-body-secondary mb-0">Create an invoice to see a snapshot here.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="card">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h2 class="h5 mb-0">Recent invoices</h2>
+          <a href="{% url 'billing:invoice_list' %}" class="small">View all</a>
+        </div>
+        {% if recent %}
+        <div class="table-responsive">
+          <table class="table align-middle mb-0">
+            <thead><tr><th>Number</th><th>Customer</th><th>Due</th><th>Status</th><th class="text-end">Total</th></tr></thead>
+            <tbody>
+              {% for invoice in recent %}
+              <tr>
+                <td><a href="{{ invoice.get_absolute_url }}">{{ invoice.number }}</a></td>
+                <td>{{ invoice.customer.name }}</td>
+                <td>{{ invoice.due_date|date:"M d, Y" }}</td>
+                <td><span class="badge {{ invoice.badge_class }}">{{ invoice.get_status_display }}</span></td>
+                <td class="text-end">&#8369;{{ invoice.total|floatformat:"2g" }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <p class="text-body-secondary mb-0">No invoices yet. Create your first one.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-body">
+        <h2 class="h5">Status mix</h2>
+        <div class="chart-box"><canvas id="statusChart" aria-label="Invoices by status" role="img"></canvas></div>
+      </div>
+    </div>
+  </div>
+</div>
+{{ chart_data|json_script:"chart-data" }}
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script src="{% static 'js/dashboard.js' %}"></script>
+{% endblock %}

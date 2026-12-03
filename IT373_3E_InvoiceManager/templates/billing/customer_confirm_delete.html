@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% block title %}Delete customer{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-6">
+    <div class="card">
+      <div class="card-body p-4">
+        <h1 class="h4">Delete customer?</h1>
+        <p>You are about to delete <strong>{{ customer.name }}</strong>. This cannot be undone.</p>
+        {% if has_invoices %}
+        <div class="alert alert-warning">This customer still has invoices, so it cannot be deleted. Delete those invoices first.</div>
+        {% endif %}
+        <form method="post">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-danger" {% if has_invoices %}disabled{% endif %}>Yes, delete</button>
+          <a class="btn btn-link" href="{{ customer.get_absolute_url }}">Cancel</a>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

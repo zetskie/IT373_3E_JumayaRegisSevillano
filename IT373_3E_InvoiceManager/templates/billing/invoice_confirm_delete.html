@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+{% block title %}Delete invoice{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-6">
+    <div class="card">
+      <div class="card-body p-4">
+        <h1 class="h4">Delete invoice?</h1>
+        <p>You are about to delete invoice <strong>{{ invoice.number }}</strong> for <strong>{{ invoice.customer.name }}</strong> (&#8369;{{ invoice.total|floatformat:"2g" }}). This cannot be undone.</p>
+        <form method="post">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-danger">Yes, delete</button>
+          <a class="btn btn-link" href="{{ invoice.get_absolute_url }}">Cancel</a>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

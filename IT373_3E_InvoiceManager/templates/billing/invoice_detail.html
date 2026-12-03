@@ -1,0 +1,96 @@
+{% extends 'base.html' %}
+{% block title %}Invoice {{ invoice.number }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2 no-print">
+  <a href="{% url 'billing:invoice_list' %}" class="text-decoration-none text-body-secondary">&larr; Invoice history</a>
+  <div class="d-flex flex-wrap gap-2">
+    {% if invoice.status != 'paid' %}
+    <form method="post" action="{% url 'billing:invoice_status' invoice.pk %}">
+      {% csrf_token %}
+      <input type="hidden" name="status" value="paid">
+      <button class="btn btn-success" type="submit">Mark as paid</button>
+    </form>
+    {% else %}
+    <form method="post" action="{% url 'billing:invoice_status' invoice.pk %}">
+      {% csrf_token %}
+      <input type="hidden" name="status" value="unpaid">
+      <button class="btn btn-ghost" type="submit">Mark as unpaid</button>
+    </form>
+    {% endif %}
+    {% if invoice.status == 'draft' %}
+    <form method="post" action="{% url 'billing:invoice_status' invoice.pk %}">
+      {% csrf_token %}
+      <input type="hidden" name="status" value="unpaid">
+      <button class="btn btn-outline-primary" type="submit">Issue invoice</button>
+    </form>
+    {% endif %}
+    <a class="btn btn-ghost" href="{% url 'billing:invoice_update' invoice.pk %}">Edit</a>
+    <a class="btn btn-outline-danger" href="{% url 'billing:invoice_delete' invoice.pk %}">Delete</a>
+    <button type="button" class="btn btn-primary" onclick="window.print()">Print</button>
+  </div>
+</div>
+
+<article class="card invoice-sheet">
+  <div class="card-body p-4 p-md-5">
+    <div class="d-flex flex-wrap justify-content-between gap-3 mb-4">
+      <div>
+        <p class="hero-kicker mb-2">Invoice</p>
+        <h1 class="page-title mb-1">{{ invoice.number }}</h1>
+        <span class="badge {{ invoice.badge_class }} mt-1">{{ invoice.get_status_display }}</span>
+      </div>
+      <div class="text-md-end">
+        <div class="fw-semibold">{{ invoice.owner.get_full_name|default:invoice.owner.username }}</div>
+        {% if invoice.owner.email %}<div class="text-body-secondary">{{ invoice.owner.email }}</div>{% endif %}
+        <div class="mt-2"><span class="text-body-secondary">Issue date:</span> {{ invoice.issue_date|date:"F d, Y" }}</div>
+        <div><span class="text-body-secondary">Due date:</span> {{ invoice.due_date|date:"F d, Y" }}</div>
+      </div>
+    </div>
+
+    <div class="panel-light mb-4">
+      <div class="text-uppercase small muted">Bill to</div>
+      <div class="d-flex align-items-center gap-2 mt-1">
+        <span class="avatar">{{ invoice.customer.initials }}</span>
+        <div class="fw-semibold">{{ invoice.customer.name }}</div>
+      </div>
+      {% if invoice.customer.address %}<div class="mt-2">{{ invoice.customer.address|linebreaksbr }}</div>{% endif %}
+      {% if invoice.customer.email %}<div>{{ invoice.customer.email }}</div>{% endif %}
+      {% if invoice.customer.phone %}<div>{{ invoice.customer.phone }}</div>{% endif %}
+    </div>
+
+    <div class="table-responsive">
+      <table class="table align-middle">
+        <thead><tr><th>Description</th><th class="text-end">Qty</th><th class="text-end">Unit price</th><th class="text-end">Amount</th></tr></thead>
+        <tbody>
+          {% for item in invoice.items.all %}
+          <tr>
+            <td>{{ item.description }}</td>
+            <td class="text-end">{{ item.quantity|floatformat:"-2" }}</td>
+            <td class="text-end">&#8369;{{ item.unit_price|floatformat:"2g" }}</td>
+            <td class="text-end">&#8369;{{ item.line_total|floatformat:"2g" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="row justify-content-end">
+      <div class="col-md-6 col-lg-5">
+        <table class="table table-borderless mb-0">
+          <tr><td>Subtotal</td><td class="text-end">&#8369;{{ invoice.subtotal|floatformat:"2g" }}</td></tr>
+          <tr><td>Tax ({{ invoice.tax_rate|floatformat:"-2" }}%)</td><td class="text-end">&#8369;{{ invoice.tax_amount|floatformat:"2g" }}</td></tr>
+          <tr class="fs-5 fw-bold"><td>Total</td><td class="text-end">&#8369;{{ invoice.total|floatformat:"2g" }}</td></tr>
+        </table>
+      </div>
+    </div>
+
+    {% if invoice.notes %}
+    <div class="mt-4">
+      <div class="text-body-secondary small text-uppercase">Notes</div>
+      <div>{{ invoice.notes|linebreaksbr }}</div>
+    </div>
+    {% endif %}
+
+    <p class="small text-body-secondary mb-0 mt-4">This invoice is a billing record for demonstration. It is not an official receipt or tax document.</p>
+  </div>
+</article>
+{% endblock %}
