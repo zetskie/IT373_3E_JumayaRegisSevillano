@@ -71,6 +71,15 @@ class ModelTests(BillingTestCase):
     def test_customer_initials(self):
         self.assertEqual(self.customer.initials, 'AT')
 
+    def test_customer_phone_is_formatted_for_display(self):
+        for phone in ('09999999999', '+639999999999'):
+            with self.subTest(phone=phone):
+                self.customer.phone = phone
+                self.assertEqual(self.customer.formatted_phone, '0999 999 9999')
+
+        self.customer.phone = 'not a phone number'
+        self.assertEqual(self.customer.formatted_phone, 'not a phone number')
+
     def test_unpaid_past_due_is_saved_as_overdue(self):
         today = timezone.localdate()
         invoice = Invoice.objects.create(
@@ -137,21 +146,57 @@ class AccessTests(BillingTestCase):
 
 
 class CustomerCrudTests(BillingTestCase):
+    def test_customer_phone_is_formatted_on_customer_and_invoice_pages(self):
+        self.customer.phone = '+639999999999'
+        self.customer.save()
+        self.login(self.alice)
+
+        for url in (
+            reverse('billing:customer_list'),
+            reverse('billing:customer_detail', args=[self.customer.pk]),
+            reverse('billing:invoice_detail', args=[self.invoice.pk]),
+        ):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertContains(response, '0999 999 9999')
+                self.assertNotContains(response, '+639999999999')
+
     def test_create_customer(self):
         self.login(self.bob)
         response = self.client.post(
             reverse('billing:customer_create'),
-            {'name': 'New Client', 'email': 'new@example.com', 'phone': '123', 'address': 'Cebu'},
+            {
+                'name': 'New Client', 'email': 'new@example.com', 'phone_country': 'PH',
+                'phone': '09171234567', 'address': 'Cebu',
+            },
         )
         customer = Customer.objects.get(name='New Client')
         self.assertEqual(customer.owner, self.bob)
+        self.assertEqual(customer.phone, '+639171234567')
         self.assertRedirects(response, reverse('billing:customer_detail', args=[customer.pk]))
+
+    def test_international_phone_number_is_accepted(self):
+        self.login(self.bob)
+        response = self.client.post(
+            reverse('billing:customer_create'),
+            {
+                'name': 'International Format', 'email': '', 'phone_country': 'PH',
+                'phone': '+639171234567', 'address': '',
+            },
+        )
+        self.assertRedirects(
+            response,
+            reverse('billing:customer_detail', args=[Customer.objects.get(name='International Format').pk]),
+        )
 
     def test_update_customer(self):
         self.login(self.alice)
         self.client.post(
             reverse('billing:customer_update', args=[self.customer.pk]),
-            {'name': 'Acme Renamed', 'email': '', 'phone': '', 'address': ''},
+            {
+                'name': 'Acme Renamed', 'email': '', 'phone_country': 'PH',
+                'phone': '', 'address': '',
+            },
         )
         self.customer.refresh_from_db()
         self.assertEqual(self.customer.name, 'Acme Renamed')
@@ -177,6 +222,105 @@ class CustomerCrudTests(BillingTestCase):
         self.assertEqual(len(page2.context['page_obj']), 3)
         found = self.client.get(reverse('billing:customer_list'), {'q': 'Client 07'})
         self.assertEqual(len(found.context['page_obj']), 1)
+
+    def test_short_phone_and_duplicate_name_are_rejected(self):
+        self.login(self.alice)
+        response = self.client.post(
+            reverse('billing:customer_create'),
+            {
+                'name': 'acme trading', 'email': 'other@example.com',
+                'phone_country': 'PH', 'phone': '123', 'address': '',
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(Customer.objects.filter(owner=self.alice).count(), 1)
+        self.assertContains(response, 'already have a customer')
+        self.assertContains(response, 'valid Philippine phone number')
+
+    def test_foreign_phone_number_is_rejected_for_philippines_country(self):
+        self.login(self.alice)
+        response = self.client.post(
+            reverse('billing:customer_create'),
+            {
+                'name': 'Other Shop', 'email': '', 'phone_country': 'PH',
+                'phone': '+14155552671', 'address': '',
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'valid Philippine phone number')
+        self.assertFalse(Customer.objects.filter(name='Other Shop').exists())
+
+    def test_customer_invoice_filter(self):
+        Customer.objects.create(owner=self.alice, name='No Bills Yet')
+        self.login(self.alice)
+        response = self.client.get(reverse('billing:customer_list'), {'invoices': 'no'})
+        names = [customer.name for customer in response.context['page_obj']]
+        self.assertEqual(names, ['No Bills Yet'])
+
+    def test_search_can_target_one_field(self):
+        Customer.objects.create(
+            owner=self.alice, name='Harbor Supplies', email='harbor@example.com', phone='09170001111',
+        )
+        self.login(self.alice)
+        by_email = self.client.get(reverse('billing:customer_list'), {'field': 'email', 'q': 'harbor'})
+        self.assertEqual([c.name for c in by_email.context['page_obj']], ['Harbor Supplies'])
+        by_company_name = self.client.get(
+            reverse('billing:customer_list'), {'field': 'name', 'q': 'Harbor'}
+        )
+        self.assertEqual([c.name for c in by_company_name.context['page_obj']], ['Harbor Supplies'])
+        by_name = self.client.get(reverse('billing:customer_list'), {'field': 'name', 'q': 'harbor@example.com'})
+        self.assertEqual(len(by_name.context['page_obj']), 0)
+        self.assertContains(by_company_name, 'Company Name')
+
+    def test_missing_email_filter(self):
+        Customer.objects.create(owner=self.alice, name='Has Mail', email='mail@example.com')
+        self.login(self.alice)
+        response = self.client.get(reverse('billing:customer_list'), {'contact': 'no_email'})
+        self.assertEqual([c.name for c in response.context['page_obj']], ['Acme Trading'])
+
+    def test_duplicate_phone_and_short_address_are_rejected(self):
+        self.customer.phone = '0917 123 4567'
+        self.customer.save()
+        self.login(self.alice)
+        response = self.client.post(
+            reverse('billing:customer_create'),
+            {
+                'name': 'Other Shop', 'email': '', 'phone_country': 'PH',
+                'phone': '09171234567', 'address': 'A',
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(Customer.objects.filter(owner=self.alice).count(), 1)
+        self.assertContains(response, 'phone number')
+        self.assertContains(response, 'at least 3 characters')
+
+    def test_removed_name_letter_filter_address_filter_and_sort_direction(self):
+        Customer.objects.create(owner=self.alice, name='Zebra Shop', address='12 Main Road')
+        self.login(self.alice)
+        by_letter = self.client.get(reverse('billing:customer_list'), {'letter': 'Z'})
+        self.assertEqual(
+            [c.name for c in by_letter.context['page_obj']],
+            ['Acme Trading', 'Zebra Shop'],
+        )
+        self.assertNotContains(by_letter, 'Name starts with')
+        with_address = self.client.get(reverse('billing:customer_list'), {'has_address': 'yes'})
+        self.assertEqual([c.name for c in with_address.context['page_obj']], ['Zebra Shop'])
+        descending = self.client.get(reverse('billing:customer_list'), {'sort': 'name', 'order': 'desc'})
+        self.assertEqual(
+            [c.name for c in descending.context['page_obj']],
+            ['Zebra Shop', 'Acme Trading'],
+        )
+
+    def test_added_date_filters_are_removed(self):
+        self.login(self.alice)
+        response = self.client.get(
+            reverse('billing:customer_list'),
+            {'created_from': '2099-01-01', 'created_to': '2000-01-01'},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([customer.name for customer in response.context['page_obj']], ['Acme Trading'])
+        self.assertNotContains(response, 'Added from')
+        self.assertNotContains(response, 'Added to')
 
 
 class InvoiceCrudTests(BillingTestCase):
@@ -248,9 +392,91 @@ class InvoiceCrudTests(BillingTestCase):
         self.assertEqual([i.pk for i in response.context['page_obj']], [paid.pk])
         response = self.client.get(reverse('billing:invoice_list'), {'q': 'Acme'})
         self.assertEqual(len(response.context['page_obj']), 2)
+        response = self.client.get(reverse('billing:invoice_list'), {
+            'customer': 'Acme',
+            'issued_from': today.isoformat(),
+            'min_total': '200',
+            'q': 'Consulting',
+        })
+        self.assertEqual([i.pk for i in response.context['page_obj']], [self.invoice.pk])
+        self.assertContains(response, 'type="search" name="customer"')
+        self.assertContains(response, 'placeholder="Search company name"')
+        self.assertNotContains(response, '<select id="invoice-customer"')
+
+    def test_search_field_due_window_and_removed_notes_filter(self):
+        today = timezone.localdate()
+        soon = Invoice.objects.create(
+            owner=self.alice, customer=self.customer, issue_date=today,
+            due_date=today + timedelta(days=3), status='unpaid', notes='Pay this week',
+        )
+        InvoiceItem.objects.create(
+            invoice=soon, description='Rush delivery', quantity=1, unit_price=Decimal('40')
+        )
+        self.login(self.alice)
+        by_item = self.client.get(reverse('billing:invoice_list'), {'field': 'item', 'q': 'Rush'})
+        self.assertEqual([i.pk for i in by_item.context['page_obj']], [soon.pk])
+        by_number = self.client.get(reverse('billing:invoice_list'), {'field': 'number', 'q': 'Rush'})
+        self.assertEqual(len(by_number.context['page_obj']), 0)
+        by_notes = self.client.get(reverse('billing:invoice_list'), {'field': 'notes', 'q': 'Pay this week'})
+        self.assertEqual([i.pk for i in by_notes.context['page_obj']], [soon.pk])
+        due_soon = self.client.get(reverse('billing:invoice_list'), {'due_window': 'week'})
+        self.assertEqual([i.pk for i in due_soon.context['page_obj']], [soon.pk])
+        notes_filter = self.client.get(reverse('billing:invoice_list'), {'has_notes': 'yes'})
+        self.assertEqual(
+            {i.pk for i in notes_filter.context['page_obj']},
+            {self.invoice.pk, soon.pk},
+        )
+        self.assertNotContains(notes_filter, 'name="has_notes"')
+        no_tax = self.client.get(reverse('billing:invoice_list'), {'tax': 'no'})
+        self.assertEqual([i.pk for i in no_tax.context['page_obj']], [soon.pk])
+        oldest_first = self.client.get(reverse('billing:invoice_list'), {'sort': 'newest', 'order': 'asc'})
+        self.assertEqual(list(oldest_first.context['page_obj'])[0].pk, self.invoice.pk)
+
+    def test_invalid_filters_are_reported_and_skipped(self):
+        self.login(self.alice)
+        response = self.client.get(reverse('billing:invoice_list'), {
+            'issued_from': 'not-a-date',
+            'min_total': '500',
+            'max_total': '10',
+            'status': 'bogus',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'not a valid date')
+        self.assertContains(response, 'total range')
+        self.assertContains(response, 'Status is not a valid choice')
+        self.assertEqual(len(response.context['page_obj']), 1)
+
+    def test_issue_date_and_symbol_only_item_are_rejected(self):
+        self.login(self.alice)
+        today = timezone.localdate()
+        data = invoice_post_data(
+            self.customer,
+            issue_date=(today.replace(year=today.year - 11)).isoformat(),
+            due_date=(today.replace(year=today.year - 11) + timedelta(days=5)).isoformat(),
+        )
+        data['items-0-description'] = '!!!'
+        response = self.client.post(reverse('billing:invoice_create'), data)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(Invoice.objects.count(), 1)
+        self.assertContains(response, '10 years')
+        self.assertContains(response, 'letter or number')
+
+    def test_negative_price_and_high_tax_are_rejected(self):
+        self.login(self.alice)
+        data = invoice_post_data(self.customer, tax_rate='150')
+        data['items-0-unit_price'] = '-5'
+        response = self.client.post(reverse('billing:invoice_create'), data)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(Invoice.objects.count(), 1)
+        self.assertContains(response, 'between 0 and 100')
+        self.assertContains(response, 'cannot be negative')
 
     def test_dashboard_loads(self):
         self.login(self.alice)
         response = self.client.get(reverse('billing:dashboard'))
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context['invoice_count'], 1)
+        self.assertContains(response, 'data-dashboard-invoice')
+        self.assertContains(response, f'data-number="{self.invoice.number}"')
+        self.assertContains(response, 'data-status-label="Unpaid"')
+        self.assertContains(response, 'aria-current="true"')

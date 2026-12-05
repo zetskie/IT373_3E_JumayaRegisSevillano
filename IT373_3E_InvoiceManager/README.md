@@ -23,7 +23,8 @@ to look styled. Everything else works offline.
 - Status tracking: draft, unpaid, paid, overdue. Unpaid invoices past their due date become overdue automatically
 - "Mark as paid", "Mark as unpaid" and "Issue invoice" buttons on the invoice page
 - Print-friendly invoice detail page (use the Print button, the menus are hidden when printing)
-- Invoice history with search (invoice number or customer), status filter and pagination (8 per page)
+- Invoice history with search in a specific field (number, customer, notes, or line item), status, customer, due window, notes, date, and amount filters, plus pagination (8 per page)
+- Customer directory with search in a specific field (name, email, phone, or address), invoice count, contact info, and date added filters
 - Dashboard with counts, amounts per status, outstanding balance and a Chart.js chart
 - Two roles: **Admin** and **User** (see below)
 - Django admin with customised lists, search and filters

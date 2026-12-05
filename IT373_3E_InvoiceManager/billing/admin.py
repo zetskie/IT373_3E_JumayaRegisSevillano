@@ -10,9 +10,13 @@ class InvoiceItemInline(admin.TabularInline):
 
 @admin.register(Customer)
 class CustomerAdmin(admin.ModelAdmin):
-    list_display = ('name', 'email', 'phone', 'owner', 'created_at')
+    list_display = ('name', 'email', 'formatted_phone', 'owner', 'created_at')
     search_fields = ('name', 'email', 'phone')
     list_filter = ('owner', 'created_at')
+
+    @admin.display(description='Phone', ordering='phone')
+    def formatted_phone(self, obj):
+        return obj.formatted_phone
 
 
 @admin.register(Invoice)

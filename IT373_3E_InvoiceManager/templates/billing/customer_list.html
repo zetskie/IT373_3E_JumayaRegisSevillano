@@ -9,21 +9,93 @@
   <a class="btn btn-primary" href="{% url 'billing:customer_create' %}">Add customer</a>
 </div>
 
-<form method="get" class="filter-bar row g-2 align-items-center mb-4">
-  <div class="col-sm-8 col-md-6">
-    <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Search by name, email or phone">
+{% if filter_warnings %}
+<div class="alert alert-warning">
+  <ul class="mb-0">
+    {% for warning in filter_warnings %}<li>{{ warning }}</li>{% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<form method="get" class="finder mb-4">
+  <div class="finder-row">
+    <div class="finder-search">
+      <svg class="finder-glyph" width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16.5 16.5 21 21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <label class="visually-hidden" for="customer-q">Search customers</label>
+      <input id="customer-q" type="search" name="q" value="{{ q }}" maxlength="80" placeholder="Search company name, email, phone, or address">
+      <label class="visually-hidden" for="customer-field">Search in</label>
+      <select id="customer-field" name="field" class="finder-scope" aria-label="Search in">
+        <option value="">All</option>
+        <option value="name" {% if field == 'name' %}selected{% endif %}>Company Name</option>
+        <option value="email" {% if field == 'email' %}selected{% endif %}>Email</option>
+        <option value="phone" {% if field == 'phone' %}selected{% endif %}>Phone</option>
+        <option value="address" {% if field == 'address' %}selected{% endif %}>Address</option>
+      </select>
+    </div>
+    <div class="finder-sort">
+      <label class="visually-hidden" for="customer-sort">Sort by</label>
+      <select id="customer-sort" name="sort" class="finder-scope" aria-label="Sort by">
+        <option value="name" {% if sort == 'name' %}selected{% endif %}>Company Name</option>
+        <option value="newest" {% if sort == 'newest' %}selected{% endif %}>Date added</option>
+        <option value="invoices" {% if sort == 'invoices' %}selected{% endif %}>Invoices</option>
+      </select>
+      <input type="hidden" name="order" value="{{ order }}">
+      <button type="button" class="icon-btn {% if order == 'asc' %}is-on{% endif %}" data-order="asc" title="Ascending" aria-label="Sort ascending" aria-pressed="{% if order == 'asc' %}true{% else %}false{% endif %}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M12 5l-5 5M12 5l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button type="button" class="icon-btn {% if order == 'desc' %}is-on{% endif %}" data-order="desc" title="Descending" aria-label="Sort descending" aria-pressed="{% if order == 'desc' %}true{% else %}false{% endif %}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M12 19l-5-5M12 19l5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+    <button type="button" class="btn btn-ghost finder-toggle" data-finder-toggle aria-expanded="{% if filters_open %}true{% else %}false{% endif %}" aria-controls="customer-filters">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      Filters
+    </button>
+    <button class="btn btn-primary" type="submit">Search</button>
+    {% if filters_active %}<a class="btn btn-link finder-clear" href="{% url 'billing:customer_list' %}">Clear</a>{% endif %}
   </div>
-  <div class="col-auto">
-    <button class="btn btn-ghost" type="submit">Search</button>
-    {% if q %}<a class="btn btn-link" href="{% url 'billing:customer_list' %}">Clear</a>{% endif %}
+  <div id="customer-filters" class="finder-extra" {% if not filters_open %}hidden{% endif %}>
+    <div>
+      <label for="customer-invoices">Invoices</label>
+      <select id="customer-invoices" name="invoices">
+        <option value="">Any</option>
+        <option value="yes" {% if invoices == 'yes' %}selected{% endif %}>Has invoices</option>
+        <option value="no" {% if invoices == 'no' %}selected{% endif %}>No invoices</option>
+      </select>
+    </div>
+    <div>
+      <label for="customer-contact">Contact</label>
+      <select id="customer-contact" name="contact">
+        <option value="">Any</option>
+        <option value="email" {% if contact == 'email' %}selected{% endif %}>Has email</option>
+        <option value="phone" {% if contact == 'phone' %}selected{% endif %}>Has phone</option>
+        <option value="no_email" {% if contact == 'no_email' %}selected{% endif %}>Missing email</option>
+        <option value="no_phone" {% if contact == 'no_phone' %}selected{% endif %}>Missing phone</option>
+      </select>
+    </div>
+    <div>
+      <label for="customer-address">Address</label>
+      <select id="customer-address" name="has_address">
+        <option value="">Any</option>
+        <option value="yes" {% if has_address == 'yes' %}selected{% endif %}>Has address</option>
+        <option value="no" {% if has_address == 'no' %}selected{% endif %}>Missing address</option>
+      </select>
+    </div>
+    {% if user.is_staff %}
+    <div>
+      <label for="customer-owner">Owner</label>
+      <input id="customer-owner" type="search" name="owner" value="{{ owner }}" maxlength="80" placeholder="Username" pattern="[A-Za-z0-9@.+_\-]*" title="Letters, numbers, and @ . + - _">
+    </div>
+    {% endif %}
   </div>
+  <p class="finder-note" hidden></p>
 </form>
 
 <div class="card">
   <div class="table-responsive">
     <table class="table table-hover align-middle mb-0">
       <thead>
-        <tr><th>Name</th><th>Email</th><th>Phone</th>{% if user.is_staff %}<th>Owner</th>{% endif %}<th class="text-end">Invoices</th><th class="text-end">Actions</th></tr>
+        <tr><th>Company Name</th><th>Email</th><th>Phone</th>{% if user.is_staff %}<th>Owner</th>{% endif %}<th class="text-end">Invoices</th><th class="text-end">Actions</th></tr>
       </thead>
       <tbody>
         {% for customer in page_obj %}
@@ -35,7 +107,7 @@
             </a>
           </td>
           <td>{{ customer.email|default:"-" }}</td>
-          <td>{{ customer.phone|default:"-" }}</td>
+          <td>{{ customer.formatted_phone|default:"-" }}</td>
           {% if user.is_staff %}<td>{{ customer.owner.username }}</td>{% endif %}
           <td class="text-end">{{ customer.invoice_count }}</td>
           <td class="text-end text-nowrap">
@@ -44,7 +116,7 @@
           </td>
         </tr>
         {% empty %}
-        <tr><td colspan="6" class="text-center text-body-secondary py-5">No customers found.</td></tr>
+        <tr><td colspan="{% if user.is_staff %}7{% else %}6{% endif %}" class="text-center text-body-secondary py-5">No customers found.</td></tr>
         {% endfor %}
       </tbody>
     </table>

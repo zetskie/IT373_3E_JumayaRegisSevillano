@@ -12,6 +12,116 @@
     });
   }
 
+  // ---- Show / hide password ------------------------------------------
+  document.querySelectorAll('.password-toggle').forEach(function (button) {
+    button.addEventListener('click', function () {
+      var input = document.getElementById(button.getAttribute('data-target'));
+      if (!input) { return; }
+      var show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      button.setAttribute('aria-pressed', show ? 'true' : 'false');
+      button.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+      button.querySelector('.eye-open').hidden = show;
+      button.querySelector('.eye-shut').hidden = !show;
+    });
+  });
+
+  // ---- Login and register checks (server checks these again) --------
+  document.querySelectorAll('form[data-validate]').forEach(function (accountForm) {
+    accountForm.addEventListener('submit', function (event) {
+      var username = accountForm.querySelector('[name="username"]');
+      var password = accountForm.querySelector('[name="password"]');
+      var first = accountForm.querySelector('[name="password1"]');
+      var second = accountForm.querySelector('[name="password2"]');
+      var note = accountForm.querySelector('.form-check-note');
+      if (!note) {
+        note = document.createElement('div');
+        note.className = 'alert alert-warning form-check-note';
+        accountForm.insertBefore(note, accountForm.querySelector('button[type="submit"]'));
+      }
+      var problems = [];
+      if (username && !/^[A-Za-z0-9@.+_-]+$/.test(username.value.trim())) {
+        problems.push('Username can only contain letters, numbers, and @ . + - _.');
+      }
+      if (accountForm.getAttribute('data-validate') === 'register') {
+        if (username && (username.value.trim().length < 3 || /^\d+$/.test(username.value.trim()))) {
+          problems.push('Username must be at least 3 characters and cannot be only numbers.');
+        }
+        if (first && first.value.length < 8) {
+          problems.push('Password must be at least 8 characters.');
+        }
+        if (first && /^\d+$/.test(first.value)) {
+          problems.push('Password cannot be only numbers.');
+        }
+        if (first && second && first.value !== second.value) {
+          problems.push('The two passwords do not match.');
+        }
+      } else if (password && !password.value.trim()) {
+        problems.push('Enter your password.');
+      }
+      if (problems.length) {
+        event.preventDefault();
+        note.hidden = false;
+        note.textContent = problems[0];
+      } else {
+        note.hidden = true;
+      }
+    });
+  });
+
+  // ---- Compact search: sort icons and the extra filter panel --------
+  document.querySelectorAll('form.finder').forEach(function (finder) {
+    var panel = finder.querySelector('.finder-extra');
+    var opener = finder.querySelector('[data-finder-toggle]');
+    var note = finder.querySelector('.finder-note');
+    if (opener && panel) {
+      opener.addEventListener('click', function () {
+        var open = panel.hasAttribute('hidden');
+        panel.hidden = !open;
+        opener.setAttribute('aria-expanded', open ? 'true' : 'false');
+      });
+    }
+    finder.querySelectorAll('[data-order]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        var hidden = finder.querySelector('[name="order"]');
+        if (hidden) { hidden.value = button.getAttribute('data-order'); }
+        if (typeof finder.requestSubmit === 'function') { finder.requestSubmit(); }
+        else { finder.submit(); }
+      });
+    });
+    finder.addEventListener('submit', function (event) {
+      var pairs = [
+        ['created_from', 'created_to', 'The added-date range starts after it ends.'],
+        ['issued_from', 'issued_to', 'The issue-date range starts after it ends.'],
+        ['due_from', 'due_to', 'The due-date range starts after it ends.']
+      ];
+      var message = '';
+      pairs.forEach(function (pair) {
+        var start = finder.querySelector('[name="' + pair[0] + '"]');
+        var end = finder.querySelector('[name="' + pair[1] + '"]');
+        if (start && end && start.value && end.value && start.value > end.value) {
+          message = pair[2];
+        }
+      });
+      var low = finder.querySelector('[name="min_total"]');
+      var high = finder.querySelector('[name="max_total"]');
+      if (low && high && low.value !== '' && high.value !== '' && Number(low.value) > Number(high.value)) {
+        message = 'The total range starts after it ends.';
+      }
+      if (message) {
+        event.preventDefault();
+        if (panel) { panel.hidden = false; }
+        if (opener) { opener.setAttribute('aria-expanded', 'true'); }
+        if (note) {
+          note.hidden = false;
+          note.textContent = message;
+        }
+      } else if (note) {
+        note.hidden = true;
+      }
+    });
+  });
+
   // ---- Invoice form: add/remove lines and live totals ----------------
   var form = document.getElementById('invoice-form');
   if (!form) { return; }

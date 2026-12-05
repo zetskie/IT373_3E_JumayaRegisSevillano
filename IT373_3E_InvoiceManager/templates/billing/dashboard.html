@@ -52,7 +52,19 @@
         <a class="small" href="{% url 'billing:invoice_list' %}?status=unpaid">View all</a>
       </div>
       {% for invoice in unpaid_invoices %}
-      <a class="invoice-row" href="{{ invoice.get_absolute_url }}">
+      <a class="invoice-row"
+         href="{{ invoice.get_absolute_url }}"
+         data-dashboard-invoice
+         data-number="{{ invoice.number }}"
+         data-status-label="{{ invoice.get_status_display }}"
+         data-badge-class="{{ invoice.badge_class }}"
+         data-customer-name="{{ invoice.customer.name }}"
+         data-customer-initials="{{ invoice.customer.initials }}"
+         data-total="{{ invoice.total|floatformat:'2g' }}"
+         data-tax="{{ invoice.tax_amount|floatformat:'2g' }}"
+         data-issue-date="{{ invoice.issue_date|date:'M d, Y' }}"
+         data-due-date="{{ invoice.due_date|date:'M d, Y' }}"
+         aria-current="{% if forloop.first %}true{% else %}false{% endif %}">
         <span class="avatar">{{ invoice.customer.initials }}</span>
         <div class="min-w-0">
           <div class="fw-semibold text-truncate">{{ invoice.customer.name }}</div>
@@ -72,47 +84,47 @@
   </div>
 
   <div class="col-lg-6">
-    <div class="card h-100">
+    <div class="card h-100" data-invoice-snapshot>
       <div class="card-body p-4">
         {% if snapshot %}
         <div class="d-flex justify-content-between align-items-start gap-3 mb-3">
           <div>
             <div class="text-body-secondary small">Invoice details</div>
-            <h2 class="h4 mb-1">{{ snapshot.number }}</h2>
-            <span class="badge {{ snapshot.badge_class }}">{{ snapshot.get_status_display }}</span>
+            <h2 class="h4 mb-1" data-snapshot-number>{{ snapshot.number }}</h2>
+            <span class="badge {{ snapshot.badge_class }}" data-snapshot-status>{{ snapshot.get_status_display }}</span>
           </div>
           <div class="text-end">
             <div class="text-body-secondary small">Customer</div>
             <div class="d-flex align-items-center gap-2 justify-content-end">
-              <span class="avatar">{{ snapshot.customer.initials }}</span>
-              <span class="fw-semibold">{{ snapshot.customer.name }}</span>
+              <span class="avatar" data-snapshot-initials>{{ snapshot.customer.initials }}</span>
+              <span class="fw-semibold" data-snapshot-customer>{{ snapshot.customer.name }}</span>
             </div>
           </div>
         </div>
         <div class="snapshot-grid mb-3">
           <div class="mini-stat">
             <div class="label">Total</div>
-            <div class="value">&#8369;{{ snapshot.total|floatformat:"2g" }}</div>
+            <div class="value">&#8369;<span data-snapshot-total>{{ snapshot.total|floatformat:"2g" }}</span></div>
           </div>
           <div class="mini-stat">
             <div class="label">Tax</div>
-            <div class="value">&#8369;{{ snapshot.tax_amount|floatformat:"2g" }}</div>
+            <div class="value">&#8369;<span data-snapshot-tax>{{ snapshot.tax_amount|floatformat:"2g" }}</span></div>
           </div>
           <div class="mini-stat">
             <div class="label">Issue date</div>
-            <div class="value fs-6">{{ snapshot.issue_date|date:"M d, Y" }}</div>
+            <div class="value fs-6" data-snapshot-issue-date>{{ snapshot.issue_date|date:"M d, Y" }}</div>
           </div>
           <div class="mini-stat">
             <div class="label">Due date</div>
-            <div class="value fs-6">{{ snapshot.due_date|date:"M d, Y" }}</div>
+            <div class="value fs-6" data-snapshot-due-date>{{ snapshot.due_date|date:"M d, Y" }}</div>
           </div>
         </div>
         <div class="d-flex justify-content-between align-items-center">
           <div>
             <div class="text-body-secondary small">Balance due</div>
-            <div class="fs-5 fw-bold">{% if snapshot.status == 'paid' %}&#8369;0.00{% else %}&#8369;{{ snapshot.total|floatformat:"2g" }}{% endif %}</div>
+            <div class="fs-5 fw-bold">&#8369;<span data-snapshot-balance>{% if snapshot.status == 'paid' %}0.00{% else %}{{ snapshot.total|floatformat:"2g" }}{% endif %}</span></div>
           </div>
-          <a class="btn btn-primary" href="{{ snapshot.get_absolute_url }}">Open invoice</a>
+          <a class="btn btn-primary" href="{{ snapshot.get_absolute_url }}" data-snapshot-open>Open invoice</a>
         </div>
         {% else %}
         <p class="text-body-secondary mb-0">Create an invoice to see a snapshot here.</p>

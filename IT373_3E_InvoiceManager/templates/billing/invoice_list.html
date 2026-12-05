@@ -9,22 +9,114 @@
   <a class="btn btn-primary" href="{% url 'billing:invoice_create' %}">Create an invoice</a>
 </div>
 
-<form method="get" class="filter-bar row g-2 align-items-center mb-4">
-  <div class="col-sm-6 col-md-5">
-    <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Search number or customer">
-  </div>
-  <div class="col-sm-4 col-md-3">
-    <select name="status" class="form-select" aria-label="Filter by status">
-      <option value="">All statuses</option>
+{% if filter_warnings %}
+<div class="alert alert-warning">
+  <ul class="mb-0">
+    {% for warning in filter_warnings %}<li>{{ warning }}</li>{% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<form method="get" class="finder mb-4">
+  <div class="finder-row">
+    <div class="finder-search">
+      <svg class="finder-glyph" width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16.5 16.5 21 21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <label class="visually-hidden" for="invoice-q">Search invoices</label>
+      <input id="invoice-q" type="search" name="q" value="{{ q }}" maxlength="80" placeholder="Search number, company name, notes, or item">
+      <label class="visually-hidden" for="invoice-field">Search in</label>
+      <select id="invoice-field" name="field" class="finder-scope" aria-label="Search in">
+        <option value="">All</option>
+        <option value="number" {% if field == 'number' %}selected{% endif %}>Number</option>
+        <option value="customer" {% if field == 'customer' %}selected{% endif %}>Company Name</option>
+        <option value="notes" {% if field == 'notes' %}selected{% endif %}>Notes</option>
+        <option value="item" {% if field == 'item' %}selected{% endif %}>Line item</option>
+      </select>
+    </div>
+    <label class="visually-hidden" for="invoice-status">Status</label>
+    <select id="invoice-status" name="status" class="finder-scope" aria-label="Status">
+      <option value="">Any status</option>
       {% for value, label in statuses %}
       <option value="{{ value }}" {% if value == status %}selected{% endif %}>{{ label }}</option>
       {% endfor %}
     </select>
+    <div class="finder-sort">
+      <label class="visually-hidden" for="invoice-sort">Sort by</label>
+      <select id="invoice-sort" name="sort" class="finder-scope" aria-label="Sort by">
+        <option value="newest" {% if sort == 'newest' %}selected{% endif %}>Issued</option>
+        <option value="oldest" {% if sort == 'oldest' %}selected{% endif %}>Oldest</option>
+        <option value="due" {% if sort == 'due' %}selected{% endif %}>Due date</option>
+        <option value="amount" {% if sort == 'amount' %}selected{% endif %}>Total</option>
+      </select>
+      <input type="hidden" name="order" value="{{ order }}">
+      <button type="button" class="icon-btn {% if order == 'asc' %}is-on{% endif %}" data-order="asc" title="Ascending" aria-label="Sort ascending" aria-pressed="{% if order == 'asc' %}true{% else %}false{% endif %}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M12 5l-5 5M12 5l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button type="button" class="icon-btn {% if order == 'desc' %}is-on{% endif %}" data-order="desc" title="Descending" aria-label="Sort descending" aria-pressed="{% if order == 'desc' %}true{% else %}false{% endif %}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M12 19l-5-5M12 19l5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+    <button type="button" class="btn btn-ghost finder-toggle" data-finder-toggle aria-expanded="{% if filters_open %}true{% else %}false{% endif %}" aria-controls="invoice-filters">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      Filters
+    </button>
+    <button class="btn btn-primary" type="submit">Search</button>
+    {% if filters_active %}<a class="btn btn-link finder-clear" href="{% url 'billing:invoice_list' %}">Clear</a>{% endif %}
   </div>
-  <div class="col-auto">
-    <button class="btn btn-ghost" type="submit">Filter</button>
-    {% if q or status %}<a class="btn btn-link" href="{% url 'billing:invoice_list' %}">Clear</a>{% endif %}
+  <div id="invoice-filters" class="finder-extra" {% if not filters_open %}hidden{% endif %}>
+    <div>
+      <label for="invoice-customer">Company Name</label>
+      <input id="invoice-customer" type="search" name="customer" value="{{ customer_name }}" maxlength="80" placeholder="Search company name">
+    </div>
+    <div>
+      <label for="invoice-due-window">Due</label>
+      <select id="invoice-due-window" name="due_window">
+        <option value="">Any due date</option>
+        <option value="past" {% if due_window == 'past' %}selected{% endif %}>Already due</option>
+        <option value="week" {% if due_window == 'week' %}selected{% endif %}>Within 7 days</option>
+        <option value="month" {% if due_window == 'month' %}selected{% endif %}>Within 30 days</option>
+        <option value="later" {% if due_window == 'later' %}selected{% endif %}>After 30 days</option>
+      </select>
+    </div>
+    <div>
+      <label for="invoice-tax">Tax</label>
+      <select id="invoice-tax" name="tax">
+        <option value="">Any</option>
+        <option value="yes" {% if tax == 'yes' %}selected{% endif %}>Has tax</option>
+        <option value="no" {% if tax == 'no' %}selected{% endif %}>No tax</option>
+      </select>
+    </div>
+    {% if user.is_staff %}
+    <div>
+      <label for="invoice-owner">Owner</label>
+      <input id="invoice-owner" type="search" name="owner" value="{{ owner }}" maxlength="80" placeholder="Username" pattern="[A-Za-z0-9@.+_\-]*" title="Letters, numbers, and @ . + - _">
+    </div>
+    {% endif %}
+    <div>
+      <label for="issued-from">Issued from</label>
+      <input id="issued-from" type="date" name="issued_from" value="{{ issued_from }}">
+    </div>
+    <div>
+      <label for="issued-to">Issued to</label>
+      <input id="issued-to" type="date" name="issued_to" value="{{ issued_to }}">
+    </div>
+    <div>
+      <label for="due-from">Due from</label>
+      <input id="due-from" type="date" name="due_from" value="{{ due_from }}">
+    </div>
+    <div>
+      <label for="due-to">Due to</label>
+      <input id="due-to" type="date" name="due_to" value="{{ due_to }}">
+    </div>
+    <div>
+      <label for="min-total">Min total</label>
+      <input id="min-total" type="number" name="min_total" value="{{ min_total }}" min="0" max="999999999.99" step="0.01" inputmode="decimal" placeholder="0.00">
+    </div>
+    <div>
+      <label for="max-total">Max total</label>
+      <input id="max-total" type="number" name="max_total" value="{{ max_total }}" min="0" max="999999999.99" step="0.01" inputmode="decimal" placeholder="0.00">
+    </div>
   </div>
+  <p class="finder-note" hidden></p>
 </form>
 
 <div class="card">
@@ -54,7 +146,7 @@
           </td>
         </tr>
         {% empty %}
-        <tr><td colspan="8" class="text-center text-body-secondary py-5">No invoices found.</td></tr>
+        <tr><td colspan="{% if user.is_staff %}9{% else %}8{% endif %}" class="text-center text-body-secondary py-5">No invoices found.</td></tr>
         {% endfor %}
       </tbody>
     </table>

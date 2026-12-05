@@ -22,7 +22,7 @@
         <h2 class="h5">Contact details</h2>
         <dl class="mb-0">
           <dt class="text-body-secondary small">Email</dt><dd>{{ customer.email|default:"-" }}</dd>
-          <dt class="text-body-secondary small">Phone</dt><dd>{{ customer.phone|default:"-" }}</dd>
+          <dt class="text-body-secondary small">Phone</dt><dd>{{ customer.formatted_phone|default:"-" }}</dd>
           <dt class="text-body-secondary small">Address</dt><dd>{{ customer.address|default:"-"|linebreaksbr }}</dd>
           <dt class="text-body-secondary small">Added</dt><dd class="mb-0">{{ customer.created_at|date:"M d, Y" }}</dd>
         </dl>

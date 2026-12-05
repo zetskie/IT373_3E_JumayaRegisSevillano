@@ -5,6 +5,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.urls import reverse
 from django.utils import timezone
+import phonenumbers
 
 TWO_PLACES = Decimal('0.01')
 
@@ -29,6 +30,18 @@ class Customer(models.Model):
 
     def get_absolute_url(self):
         return reverse('billing:customer_detail', args=[self.pk])
+
+    @property
+    def formatted_phone(self):
+        if not self.phone:
+            return ''
+        try:
+            parsed = phonenumbers.parse(self.phone, 'PH')
+        except phonenumbers.NumberParseException:
+            return self.phone
+        if not phonenumbers.is_valid_number_for_region(parsed, 'PH'):
+            return self.phone
+        return phonenumbers.format_number(parsed, phonenumbers.PhoneNumberFormat.NATIONAL)
 
     @property
     def initials(self):

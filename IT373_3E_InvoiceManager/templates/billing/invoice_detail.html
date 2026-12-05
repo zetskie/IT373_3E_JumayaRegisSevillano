@@ -54,7 +54,7 @@
       </div>
       {% if invoice.customer.address %}<div class="mt-2">{{ invoice.customer.address|linebreaksbr }}</div>{% endif %}
       {% if invoice.customer.email %}<div>{{ invoice.customer.email }}</div>{% endif %}
-      {% if invoice.customer.phone %}<div>{{ invoice.customer.phone }}</div>{% endif %}
+      {% if invoice.customer.phone %}<div>{{ invoice.customer.formatted_phone }}</div>{% endif %}
     </div>
 
     <div class="table-responsive">
