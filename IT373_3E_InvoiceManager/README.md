@@ -110,6 +110,12 @@ requirements.txt
 
 A Customer cannot be deleted while it still has invoices (protected relation).
 
+## ERD
+
+See the [entity relationship diagram](ERD.md). GitHub renders its Mermaid diagram
+directly, so no additional Python packages or Graphviz installation are needed.
+Keep the diagram in sync with `billing/models.py` when the data model changes.
+
 ## Task distribution (Section 3 of the guide)
 
 | Member | Layer | Files |
