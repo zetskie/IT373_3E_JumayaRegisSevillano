@@ -105,15 +105,16 @@ requirements.txt
 ## Data model
 
 - **Customer**: owner (User), name, email, phone, address, created_at
-- **Invoice**: owner (User), customer, number (INV-00001 style, generated), issue_date, due_date, status, tax_rate, notes
+- **Invoice**: customer, number (INV-00001 style, globally unique), billing_name, billing_email, billing_address, issue_date, due_date, status, tax_rate, notes
 - **InvoiceItem**: invoice, description, quantity, unit_price (line total is calculated)
 
-A Customer cannot be deleted while it still has invoices (protected relation).
+An invoice does not have its own owner. It belongs to whoever owns its customer. Bill-to name, email, and address are copied onto the invoice when it is created, while it is still a draft, and again if the billed customer changes. Editing the customer later does not change issued invoices. A customer cannot be deleted while it still has invoices (protected relation). Deleting an invoice deletes its line items.
 
 ## ERD
 
 See the [entity relationship diagram](ERD.md). GitHub renders its Mermaid diagram
 directly, so no additional Python packages or Graphviz installation are needed.
+The same diagram is in [erd.drawio](erd.drawio) for draw.io.
 Keep the diagram in sync with `billing/models.py` when the data model changes.
 
 ## Task distribution (Section 3 of the guide)

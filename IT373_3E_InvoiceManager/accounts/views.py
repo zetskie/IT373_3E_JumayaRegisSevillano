@@ -41,7 +41,7 @@ def profile(request):
         customers, invoices = Customer.objects.all(), Invoice.objects.all()
     else:
         customers = Customer.objects.filter(owner=request.user)
-        invoices = Invoice.objects.filter(owner=request.user)
+        invoices = Invoice.objects.filter(customer__owner=request.user)
     context = {
         'form': form,
         'customer_count': customers.count(),

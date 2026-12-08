@@ -10,6 +10,13 @@ import phonenumbers
 TWO_PLACES = Decimal('0.01')
 
 
+def name_initials(name):
+    parts = [part for part in (name or '').split() if part]
+    if len(parts) >= 2:
+        return (parts[0][0] + parts[-1][0]).upper()
+    return ((name or '')[:2] or '?').upper()
+
+
 class Customer(models.Model):
     """A person or business that receives invoices."""
 
@@ -45,10 +52,7 @@ class Customer(models.Model):
 
     @property
     def initials(self):
-        parts = [p for p in self.name.split() if p]
-        if len(parts) >= 2:
-            return (parts[0][0] + parts[-1][0]).upper()
-        return (self.name[:2] or '?').upper()
+        return name_initials(self.name)
 
 
 class Invoice(models.Model):
@@ -68,15 +72,18 @@ class Invoice(models.Model):
         'overdue': 'text-bg-danger',
     }
 
-    owner = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='invoices'
-    )
     customer = models.ForeignKey(
         Customer, on_delete=models.PROTECT, related_name='invoices'
     )
     number = models.CharField(
         max_length=20, unique=True, null=True, blank=True, editable=False
     )
+    # Copied from the customer when the invoice is created, while it is still a
+    # draft, and again if the billed customer changes. Later customer edits do
+    # not rewrite issued invoices.
+    billing_name = models.CharField(max_length=120, blank=True)
+    billing_email = models.EmailField(blank=True)
+    billing_address = models.TextField(blank=True)
     issue_date = models.DateField(default=timezone.localdate)
     due_date = models.DateField()
     status = models.CharField(
@@ -101,6 +108,31 @@ class Invoice(models.Model):
 
     def get_absolute_url(self):
         return reverse('billing:invoice_detail', args=[self.pk])
+
+    @property
+    def billed_name(self):
+        return self.billing_name
+
+    @property
+    def billed_initials(self):
+        return name_initials(self.billed_name)
+
+    def _copy_billing_from_customer(self):
+        """Freeze the bill-to details stored on this invoice."""
+        if not self.customer_id:
+            return
+        previous_customer_id = None
+        if self.pk:
+            previous_customer_id = (
+                Invoice.objects.filter(pk=self.pk).values_list('customer_id', flat=True).first()
+            )
+        customer_changed = previous_customer_id != self.customer_id
+        if self.billing_name and not customer_changed and self.status != self.Status.DRAFT:
+            return
+        customer = self.customer
+        self.billing_name = customer.name
+        self.billing_email = customer.email
+        self.billing_address = customer.address
 
     # ----- calculations -------------------------------------------------
     @property
@@ -157,6 +189,7 @@ class Invoice(models.Model):
 
     def save(self, *args, **kwargs):
         self._normalise_status()
+        self._copy_billing_from_customer()
         super().save(*args, **kwargs)
         if not self.number:
             self.number = f'INV-{self.pk:05d}'

@@ -1,0 +1,23 @@
+{% extends "admin/base.html" %}
+{% load static %}
+
+{% block extrastyle %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'css/admin.css' %}?v=1">
+{% endblock %}
+
+{% block branding %}
+  <h1 id="site-name">
+    <a href="{% url 'admin:index' %}">
+      <span class="admin-brand-mark" aria-hidden="true">&#8369;</span>
+      <span>Invoice Manager</span>
+      <span class="admin-brand-tag">Admin</span>
+    </a>
+  </h1>
+{% endblock %}
+
+{% block nav-global %}
+  <div class="admin-app-link">
+    <a href="{% url 'billing:dashboard' %}">Back to app <span aria-hidden="true">&rarr;</span></a>
+  </div>
+{% endblock %}

@@ -41,7 +41,6 @@ class BillingTestCase(TestCase):
         self.customer = Customer.objects.create(owner=self.alice, name='Acme Trading')
         today = timezone.localdate()
         self.invoice = Invoice.objects.create(
-            owner=self.alice,
             customer=self.customer,
             issue_date=today,
             due_date=today + timedelta(days=14),
@@ -68,6 +67,49 @@ class ModelTests(BillingTestCase):
     def test_invoice_number_is_generated(self):
         self.assertEqual(self.invoice.number, f'INV-{self.invoice.pk:05d}')
 
+    def test_issued_invoice_keeps_bill_to_after_customer_edit(self):
+        self.assertEqual(self.invoice.billing_name, 'Acme Trading')
+        self.customer.name = 'Acme Renamed'
+        self.customer.email = 'billing@acme.example'
+        self.customer.address = 'Cebu City'
+        self.customer.save()
+        self.invoice.save()
+        self.invoice.refresh_from_db()
+        self.assertEqual(self.invoice.billing_name, 'Acme Trading')
+        self.assertEqual(self.invoice.billing_email, '')
+        self.assertEqual(self.invoice.billing_address, '')
+
+        self.invoice.status = 'draft'
+        self.invoice.save()
+        self.invoice.refresh_from_db()
+        self.assertEqual(self.invoice.billing_name, 'Acme Renamed')
+        self.assertEqual(self.invoice.billing_email, 'billing@acme.example')
+        self.assertEqual(self.invoice.billing_address, 'Cebu City')
+
+    def test_invoice_list_and_detail_use_billing_snapshot(self):
+        self.customer.name = 'Acme Renamed'
+        self.customer.email = 'billing@acme.example'
+        self.customer.address = 'Cebu City'
+        self.customer.save()
+        self.login(self.alice)
+
+        for url in (
+            reverse('billing:invoice_detail', args=[self.invoice.pk]),
+            reverse('billing:invoice_list'),
+        ):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertContains(response, 'Acme Trading')
+                self.assertNotContains(response, 'Acme Renamed')
+                self.assertNotContains(response, 'billing@acme.example')
+                self.assertNotContains(response, 'Cebu City')
+
+        response = self.client.get(
+            reverse('billing:invoice_list'),
+            {'field': 'customer', 'q': 'Acme Renamed'},
+        )
+        self.assertEqual(len(response.context['page_obj']), 0)
+
     def test_customer_initials(self):
         self.assertEqual(self.customer.initials, 'AT')
 
@@ -83,7 +125,6 @@ class ModelTests(BillingTestCase):
     def test_unpaid_past_due_is_saved_as_overdue(self):
         today = timezone.localdate()
         invoice = Invoice.objects.create(
-            owner=self.alice,
             customer=self.customer,
             issue_date=today - timedelta(days=30),
             due_date=today - timedelta(days=1),
@@ -331,7 +372,10 @@ class InvoiceCrudTests(BillingTestCase):
         )
         invoice = Invoice.objects.exclude(pk=self.invoice.pk).get()
         self.assertRedirects(response, reverse('billing:invoice_detail', args=[invoice.pk]))
-        self.assertEqual(invoice.owner, self.alice)
+        self.assertEqual(invoice.customer.owner, self.alice)
+        self.assertEqual(invoice.billing_name, self.customer.name)
+        self.assertEqual(invoice.billing_email, self.customer.email)
+        self.assertEqual(invoice.billing_address, self.customer.address)
         self.assertEqual(invoice.subtotal, Decimal('300.00'))
         self.assertEqual(invoice.total, Decimal('330.00'))
 
@@ -359,6 +403,29 @@ class InvoiceCrudTests(BillingTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(Invoice.objects.count(), 1)
 
+    def test_admin_invoice_follows_selected_customer_owner(self):
+        self.login(self.boss)
+        response = self.client.post(
+            reverse('billing:invoice_create'), invoice_post_data(self.customer)
+        )
+        invoice = Invoice.objects.exclude(pk=self.invoice.pk).get()
+        self.assertRedirects(response, reverse('billing:invoice_detail', args=[invoice.pk]))
+        self.assertEqual(invoice.customer.owner, self.alice)
+
+        response = self.client.get(
+            reverse('billing:invoice_list'), {'owner': self.alice.username}
+        )
+        self.assertContains(response, invoice.number)
+        self.assertContains(response, self.alice.username)
+        response = self.client.get(
+            reverse('billing:invoice_list'), {'owner': self.boss.username}
+        )
+        self.assertNotContains(response, invoice.number)
+
+        self.login(self.alice)
+        response = self.client.get(reverse('billing:invoice_list'))
+        self.assertContains(response, invoice.number)
+
     def test_mark_invoice_as_paid(self):
         self.login(self.alice)
         self.client.post(
@@ -383,7 +450,7 @@ class InvoiceCrudTests(BillingTestCase):
     def test_status_filter_and_search(self):
         today = timezone.localdate()
         paid = Invoice.objects.create(
-            owner=self.alice, customer=self.customer, issue_date=today,
+            customer=self.customer, issue_date=today,
             due_date=today + timedelta(days=5), status='paid',
         )
         InvoiceItem.objects.create(invoice=paid, description='x', quantity=1, unit_price=10)
@@ -406,7 +473,7 @@ class InvoiceCrudTests(BillingTestCase):
     def test_search_field_due_window_and_removed_notes_filter(self):
         today = timezone.localdate()
         soon = Invoice.objects.create(
-            owner=self.alice, customer=self.customer, issue_date=today,
+            customer=self.customer, issue_date=today,
             due_date=today + timedelta(days=3), status='unpaid', notes='Pay this week',
         )
         InvoiceItem.objects.create(

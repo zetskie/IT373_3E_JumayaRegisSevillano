@@ -21,11 +21,18 @@ class CustomerAdmin(admin.ModelAdmin):
 
 @admin.register(Invoice)
 class InvoiceAdmin(admin.ModelAdmin):
-    list_display = ('number', 'customer', 'owner', 'issue_date', 'due_date', 'status', 'total_amount')
-    search_fields = ('number', 'customer__name')
-    list_filter = ('status', 'issue_date', 'owner')
-    readonly_fields = ('number',)
+    list_display = (
+        'number', 'billing_name', 'customer', 'owner_name',
+        'issue_date', 'due_date', 'status', 'total_amount',
+    )
+    search_fields = ('number', 'billing_name', 'customer__name')
+    list_filter = ('status', 'issue_date', 'customer__owner')
+    readonly_fields = ('number', 'billing_name', 'billing_email', 'billing_address')
     inlines = [InvoiceItemInline]
+
+    @admin.display(description='Owner', ordering='customer__owner__username')
+    def owner_name(self, obj):
+        return obj.customer.owner
 
     @admin.display(description='Total')
     def total_amount(self, obj):

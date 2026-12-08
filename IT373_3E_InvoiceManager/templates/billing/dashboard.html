@@ -58,16 +58,16 @@
          data-number="{{ invoice.number }}"
          data-status-label="{{ invoice.get_status_display }}"
          data-badge-class="{{ invoice.badge_class }}"
-         data-customer-name="{{ invoice.customer.name }}"
-         data-customer-initials="{{ invoice.customer.initials }}"
+         data-customer-name="{{ invoice.billed_name }}"
+         data-customer-initials="{{ invoice.billed_initials }}"
          data-total="{{ invoice.total|floatformat:'2g' }}"
          data-tax="{{ invoice.tax_amount|floatformat:'2g' }}"
          data-issue-date="{{ invoice.issue_date|date:'M d, Y' }}"
          data-due-date="{{ invoice.due_date|date:'M d, Y' }}"
          aria-current="{% if forloop.first %}true{% else %}false{% endif %}">
-        <span class="avatar">{{ invoice.customer.initials }}</span>
+        <span class="avatar">{{ invoice.billed_initials }}</span>
         <div class="min-w-0">
-          <div class="fw-semibold text-truncate">{{ invoice.customer.name }}</div>
+          <div class="fw-semibold text-truncate">{{ invoice.billed_name }}</div>
           <div class="muted small">{{ invoice.number }}
             {% if invoice.status == 'overdue' %}· {{ invoice.days_overdue }}d overdue
             {% elif invoice.days_until_due >= 0 %}· due in {{ invoice.days_until_due }}d
@@ -96,8 +96,8 @@
           <div class="text-end">
             <div class="text-body-secondary small">Customer</div>
             <div class="d-flex align-items-center gap-2 justify-content-end">
-              <span class="avatar" data-snapshot-initials>{{ snapshot.customer.initials }}</span>
-              <span class="fw-semibold" data-snapshot-customer>{{ snapshot.customer.name }}</span>
+              <span class="avatar" data-snapshot-initials>{{ snapshot.billed_initials }}</span>
+              <span class="fw-semibold" data-snapshot-customer>{{ snapshot.billed_name }}</span>
             </div>
           </div>
         </div>
@@ -150,7 +150,7 @@
               {% for invoice in recent %}
               <tr>
                 <td><a href="{{ invoice.get_absolute_url }}">{{ invoice.number }}</a></td>
-                <td>{{ invoice.customer.name }}</td>
+                <td>{{ invoice.billed_name }}</td>
                 <td>{{ invoice.due_date|date:"M d, Y" }}</td>
                 <td><span class="badge {{ invoice.badge_class }}">{{ invoice.get_status_display }}</span></td>
                 <td class="text-end">&#8369;{{ invoice.total|floatformat:"2g" }}</td>

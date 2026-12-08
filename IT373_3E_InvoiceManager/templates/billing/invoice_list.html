@@ -131,13 +131,13 @@
           <td><a href="{{ invoice.get_absolute_url }}">{{ invoice.number }}</a></td>
           <td>
             <div class="d-flex align-items-center gap-2">
-              <span class="avatar">{{ invoice.customer.initials }}</span>
-              {{ invoice.customer.name }}
+              <span class="avatar">{{ invoice.billed_initials }}</span>
+              {{ invoice.billed_name }}
             </div>
           </td>
           <td>{{ invoice.issue_date|date:"M d, Y" }}</td>
           <td>{{ invoice.due_date|date:"M d, Y" }}</td>
-          {% if user.is_staff %}<td>{{ invoice.owner.username }}</td>{% endif %}
+          {% if user.is_staff %}<td>{{ invoice.customer.owner.username }}</td>{% endif %}
           <td><span class="badge {{ invoice.badge_class }}">{{ invoice.get_status_display }}</span></td>
           <td class="text-end fw-semibold">&#8369;{{ invoice.total|floatformat:"2g" }}</td>
           <td class="text-end text-nowrap">

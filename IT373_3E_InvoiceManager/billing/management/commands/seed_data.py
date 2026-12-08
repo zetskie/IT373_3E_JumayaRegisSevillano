@@ -84,7 +84,6 @@ class Command(BaseCommand):
             for index, days_ago, terms, status, tax, items in INVOICES[key]:
                 issue = today - timedelta(days=days_ago)
                 invoice = Invoice.objects.create(
-                    owner=owner,
                     customer=customers[index],
                     issue_date=issue,
                     due_date=issue + timedelta(days=terms),

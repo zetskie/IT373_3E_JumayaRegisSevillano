@@ -36,6 +36,8 @@ def scoped(queryset, user):
     """
     if user.is_staff:
         return queryset
+    if queryset.model is Invoice:
+        return queryset.filter(customer__owner=user)
     return queryset.filter(owner=user)
 
 
@@ -138,15 +140,15 @@ def _invoice_search(field, query):
     if field == 'number':
         return Q(number__icontains=query)
     if field == 'customer':
-        return Q(customer__name__icontains=query)
+        return Q(billing_name__icontains=query)
     if field == 'notes':
         return Q(notes__icontains=query)
     if field == 'item':
         return Q(items__description__icontains=query)
     return (
         Q(number__icontains=query)
-        | Q(customer__name__icontains=query)
-        | Q(customer__email__icontains=query)
+        | Q(billing_name__icontains=query)
+        | Q(billing_email__icontains=query)
         | Q(notes__icontains=query)
         | Q(items__description__icontains=query)
     )
@@ -192,7 +194,7 @@ def dashboard(request):
     Invoice.mark_overdue()
     invoices = list(
         scoped(
-            Invoice.objects.select_related('customer', 'owner').prefetch_related('items'),
+            Invoice.objects.select_related('customer__owner').prefetch_related('items'),
             request.user,
         )
     )
@@ -410,7 +412,7 @@ def invoice_list(request):
     )
 
     invoices = scoped(
-        Invoice.objects.select_related('customer', 'owner').prefetch_related('items'),
+        Invoice.objects.select_related('customer__owner').prefetch_related('items'),
         request.user,
     )
     if query:
@@ -418,9 +420,9 @@ def invoice_list(request):
     if status:
         invoices = invoices.filter(status=status)
     if customer_name:
-        invoices = invoices.filter(customer__name__icontains=customer_name)
+        invoices = invoices.filter(billing_name__icontains=customer_name)
     if owner:
-        invoices = invoices.filter(owner__username__icontains=owner)
+        invoices = invoices.filter(customer__owner__username__icontains=owner)
     today = timezone.localdate()
     if due_window == 'past':
         invoices = invoices.filter(due_date__lt=today)
@@ -497,7 +499,6 @@ def invoice_create(request):
         if form.is_valid() and formset.is_valid():
             with transaction.atomic():
                 invoice = form.save(commit=False)
-                invoice.owner = request.user
                 invoice.save()
                 formset.instance = invoice
                 formset.save()
@@ -517,7 +518,7 @@ def invoice_detail(request, pk):
     Invoice.mark_overdue()
     invoice = get_object_or_404(
         scoped(
-            Invoice.objects.select_related('customer', 'owner').prefetch_related('items'),
+            Invoice.objects.select_related('customer__owner').prefetch_related('items'),
             request.user,
         ),
         pk=pk,
