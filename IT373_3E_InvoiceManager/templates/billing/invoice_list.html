@@ -6,7 +6,7 @@
     <p class="hero-kicker mb-1">History</p>
     <h1 class="page-title mb-0">Invoices</h1>
   </div>
-  <a class="btn btn-primary" href="{% url 'billing:invoice_create' %}">Create an invoice</a>
+  <a class="btn btn-primary" href="{% url 'billing:invoice_create' %}{% if selected_owner_id %}?owner_id={{ selected_owner_id }}{% endif %}">Create an invoice</a>
 </div>
 
 {% if filter_warnings %}
@@ -137,12 +137,21 @@
           </td>
           <td>{{ invoice.issue_date|date:"M d, Y" }}</td>
           <td>{{ invoice.due_date|date:"M d, Y" }}</td>
-          {% if user.is_staff %}<td>{{ invoice.customer.owner.username }}</td>{% endif %}
+          {% if user.is_staff %}<td>{{ invoice.customer.owner.get_full_name|default:invoice.customer.owner.username }}</td>{% endif %}
           <td><span class="badge {{ invoice.badge_class }}">{{ invoice.get_status_display }}</span></td>
           <td class="text-end fw-semibold">&#8369;{{ invoice.total|floatformat:"2g" }}</td>
           <td class="text-end text-nowrap">
-            <a class="btn btn-sm btn-ghost" href="{% url 'billing:invoice_update' invoice.pk %}">Edit</a>
-            <a class="btn btn-sm btn-outline-danger" href="{% url 'billing:invoice_delete' invoice.pk %}">Delete</a>
+            <div class="dropdown d-inline-block">
+              <button class="actions-menu-btn dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Actions for {{ invoice.number }}">
+                &#8942;
+              </button>
+              <ul class="dropdown-menu dropdown-menu-end">
+                <li><a class="dropdown-item" href="{{ invoice.get_absolute_url }}">View</a></li>
+                <li><a class="dropdown-item" href="{% url 'billing:invoice_update' invoice.pk %}">Edit</a></li>
+                <li><hr class="dropdown-divider"></li>
+                <li><a class="dropdown-item text-danger" href="{% url 'billing:invoice_delete' invoice.pk %}">Delete</a></li>
+              </ul>
+            </div>
           </td>
         </tr>
         {% empty %}

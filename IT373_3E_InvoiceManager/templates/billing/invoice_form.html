@@ -1,15 +1,46 @@
 {% extends 'base.html' %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
+<div class="mb-3">
+  <a class="btn btn-ghost" href="{% url 'billing:invoice_list' %}">&larr; Back to Invoices</a>
+</div>
 <p class="hero-kicker mb-1">Billing</p>
 <h1 class="page-title mb-4">{{ title }}</h1>
 
-{% if not form.customer.field.queryset.exists %}
+{% if user.is_staff and not invoice %}
+<form method="get" class="card mb-4">
+  <div class="card-body d-flex flex-wrap align-items-end gap-3">
+    <div class="flex-grow-1">
+      <label for="invoice-owner" class="form-label">Invoice owner</label>
+      <select id="invoice-owner" name="owner_id" class="form-select" required>
+        <option value="">Select a user</option>
+        {% for account in users %}
+        <option value="{{ account.pk }}" {% if owner_id == account.pk|stringformat:"s" %}selected{% endif %}>
+          {{ account.get_full_name|default:account.username }} ({{ account.username }})
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+    <button class="btn btn-primary" type="submit">Load customers</button>
+  </div>
+</form>
+{% endif %}
+
+{% if user.is_staff and not invoice and not customer_owner %}
+<div class="app-notice mb-3">Select the user who owns this invoice to load only their customers.</div>
+{% elif customer_owner %}
+<div class="app-notice mb-3">
+  Managing invoices for <strong>{{ customer_owner.get_full_name|default:customer_owner.username }}</strong>
+  ({{ customer_owner.username }}).
+  <a href="{% url 'billing:customer_create' %}?owner_id={{ customer_owner.pk }}&amp;return_to_invoice=1">Add a customer for this user</a>.
+</div>
+{% elif not form.customer.field.queryset.exists %}
 <div class="alert alert-info">You have no customers yet. <a href="{% url 'billing:customer_create' %}">Add a customer</a> first.</div>
 {% endif %}
 
 <form method="post" id="invoice-form" novalidate>
   {% csrf_token %}
+  {% if user.is_staff and not invoice %}<input type="hidden" name="owner_id" value="{{ owner_id }}">{% endif %}
   {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
 
   <div class="card mb-4">
@@ -58,6 +89,6 @@
   </div>
 
   <button type="submit" class="btn btn-primary">Save invoice</button>
-  <a class="btn btn-ghost" href="{% if invoice %}{{ invoice.get_absolute_url }}{% else %}{% url 'billing:invoice_list' %}{% endif %}">Cancel</a>
+  <a class="btn btn-ghost" href="{% url 'billing:invoice_list' %}">Cancel</a>
 </form>
 {% endblock %}

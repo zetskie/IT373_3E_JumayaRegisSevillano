@@ -232,15 +232,67 @@ class CustomerCrudTests(BillingTestCase):
 
     def test_update_customer(self):
         self.login(self.alice)
-        self.client.post(
+        response = self.client.post(
             reverse('billing:customer_update', args=[self.customer.pk]),
             {
                 'name': 'Acme Renamed', 'email': '', 'phone_country': 'PH',
                 'phone': '', 'address': '',
             },
         )
+        self.assertRedirects(
+            response,
+            reverse('billing:customer_detail', args=[self.customer.pk]),
+        )
         self.customer.refresh_from_db()
         self.assertEqual(self.customer.name, 'Acme Renamed')
+
+    def test_customer_list_has_date_and_action_menu(self):
+        self.login(self.alice)
+        response = self.client.get(reverse('billing:customer_list'))
+        self.assertContains(response, 'Date added')
+        self.assertContains(response, 'View')
+        self.assertContains(response, 'Edit')
+        self.assertContains(response, 'Delete')
+
+    def test_customer_edit_cancel_returns_to_customer_list(self):
+        self.login(self.alice)
+        response = self.client.get(
+            reverse('billing:customer_update', args=[self.customer.pk])
+        )
+        self.assertContains(
+            response,
+            f'href="{reverse("billing:customer_list")}"',
+        )
+        self.assertContains(response, '>Cancel</a>')
+
+    def test_customer_detail_has_back_to_customers(self):
+        self.login(self.alice)
+        response = self.client.get(
+            reverse('billing:customer_detail', args=[self.customer.pk])
+        )
+        self.assertContains(response, 'Back to Customers')
+        self.assertContains(
+            response,
+            f'href="{reverse("billing:customer_list")}"',
+        )
+        self.assertLess(
+            response.content.index(
+                b'class="customer-card-heading mb-0">Acme Trading</h1>'
+            ),
+            response.content.index(b'<h2 class="h5">Contact details</h2>'),
+        )
+        self.assertContains(
+            response,
+            f'?customer_id={self.customer.pk}',
+        )
+        invoice_form = self.client.get(
+            reverse('billing:invoice_create'),
+            {'customer_id': self.customer.pk},
+        )
+        self.assertEqual(
+            invoice_form.context['form']['customer'].value(),
+            self.customer.pk,
+        )
 
     def test_delete_customer_with_invoices_is_blocked(self):
         self.login(self.alice)
@@ -352,16 +404,21 @@ class CustomerCrudTests(BillingTestCase):
             ['Zebra Shop', 'Acme Trading'],
         )
 
-    def test_added_date_filters_are_removed(self):
+    def test_added_date_range_filters(self):
         self.login(self.alice)
+        today = timezone.localdate()
+        Customer.objects.create(owner=self.alice, name='Future Customer')
+        Customer.objects.filter(name='Future Customer').update(
+            created_at=timezone.make_aware(
+                timezone.datetime.combine(today + timedelta(days=1), timezone.datetime.min.time())
+            )
+        )
         response = self.client.get(
             reverse('billing:customer_list'),
-            {'created_from': '2099-01-01', 'created_to': '2000-01-01'},
+            {'created_from': today.isoformat(), 'created_to': today.isoformat()},
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual([customer.name for customer in response.context['page_obj']], ['Acme Trading'])
-        self.assertNotContains(response, 'Added from')
-        self.assertNotContains(response, 'Added to')
 
 
 class InvoiceCrudTests(BillingTestCase):
@@ -406,7 +463,8 @@ class InvoiceCrudTests(BillingTestCase):
     def test_admin_invoice_follows_selected_customer_owner(self):
         self.login(self.boss)
         response = self.client.post(
-            reverse('billing:invoice_create'), invoice_post_data(self.customer)
+            reverse('billing:invoice_create'),
+            invoice_post_data(self.customer, owner_id=str(self.alice.pk)),
         )
         invoice = Invoice.objects.exclude(pk=self.invoice.pk).get()
         self.assertRedirects(response, reverse('billing:invoice_detail', args=[invoice.pk]))
@@ -425,6 +483,66 @@ class InvoiceCrudTests(BillingTestCase):
         self.login(self.alice)
         response = self.client.get(reverse('billing:invoice_list'))
         self.assertContains(response, invoice.number)
+
+    def test_admin_invoice_creation_is_scoped_to_selected_owner(self):
+        other_customer = Customer.objects.create(owner=self.bob, name='Bob customer')
+        self.login(self.boss)
+        response = self.client.get(
+            reverse('billing:invoice_create'),
+            {'owner_id': self.alice.pk, 'customer_id': self.customer.pk},
+        )
+        self.assertEqual(
+            list(response.context['form'].fields['customer'].queryset),
+            [self.customer],
+        )
+        self.assertContains(response, 'Managing invoices for')
+        self.assertContains(response, 'Add a customer for this user')
+        self.assertEqual(
+            response.context['form']['customer'].value(),
+            self.customer.pk,
+        )
+        self.assertEqual(
+            self.client.get(
+                reverse('billing:invoice_create'),
+                {'owner_id': self.alice.pk, 'customer_id': other_customer.pk},
+            ).status_code,
+            404,
+        )
+        unselected = self.client.get(reverse('billing:invoice_create'))
+        self.assertContains(unselected, 'app-notice')
+
+        invalid = self.client.post(
+            reverse('billing:invoice_create'),
+            invoice_post_data(other_customer, owner_id=str(self.alice.pk)),
+        )
+        self.assertEqual(invalid.status_code, 200)
+        self.assertEqual(Invoice.objects.count(), 1)
+
+    def test_admin_can_add_customer_for_selected_user_from_invoice_form(self):
+        self.login(self.boss)
+        form_response = self.client.get(
+            reverse('billing:customer_create'),
+            {'owner_id': self.alice.pk, 'return_to_invoice': '1'},
+        )
+        self.assertContains(form_response, 'app-notice')
+        response = self.client.post(
+            reverse('billing:customer_create'),
+            {
+                'owner_id': str(self.alice.pk),
+                'return_to_invoice': '1',
+                'name': 'Alice New Customer',
+                'email': '',
+                'phone_country': 'PH',
+                'phone': '',
+                'address': '',
+            },
+        )
+        customer = Customer.objects.get(name='Alice New Customer')
+        self.assertEqual(customer.owner, self.alice)
+        self.assertRedirects(
+            response,
+            f"{reverse('billing:invoice_create')}?owner_id={self.alice.pk}",
+        )
 
     def test_mark_invoice_as_paid(self):
         self.login(self.alice)
@@ -446,6 +564,53 @@ class InvoiceCrudTests(BillingTestCase):
         self.login(self.alice)
         self.client.post(reverse('billing:invoice_delete', args=[self.invoice.pk]))
         self.assertFalse(Invoice.objects.filter(pk=self.invoice.pk).exists())
+
+    def test_invoice_edit_cancel_and_back_links_use_invoice_list(self):
+        self.login(self.alice)
+        response = self.client.get(
+            reverse('billing:invoice_update', args=[self.invoice.pk])
+        )
+        invoice_list_url = reverse('billing:invoice_list')
+        self.assertContains(response, f'href="{invoice_list_url}"')
+        self.assertContains(response, 'Back to Invoices')
+        self.assertContains(response, '>Cancel</a>')
+
+    def test_invoice_detail_has_consistent_back_and_action_menu(self):
+        self.login(self.alice)
+        response = self.client.get(
+            reverse('billing:invoice_detail', args=[self.invoice.pk])
+        )
+        self.assertContains(response, 'Back to Invoices')
+        self.assertContains(
+            response,
+            f'href="{reverse("billing:invoice_list")}"',
+        )
+        self.assertContains(response, 'actions-menu-btn')
+
+    def test_invoice_list_uses_action_menu(self):
+        self.login(self.alice)
+        response = self.client.get(reverse('billing:invoice_list'))
+        self.assertContains(response, 'actions-menu-btn')
+        self.assertContains(response, '>View</a>')
+        self.assertContains(response, '>Edit</a>')
+        self.assertContains(response, '>Delete</a>')
+
+    def test_delete_confirmation_cancel_returns_to_lists(self):
+        self.login(self.alice)
+        customer_response = self.client.get(
+            reverse('billing:customer_delete', args=[self.customer.pk])
+        )
+        invoice_response = self.client.get(
+            reverse('billing:invoice_delete', args=[self.invoice.pk])
+        )
+        self.assertContains(
+            customer_response,
+            f'href="{reverse("billing:customer_list")}"',
+        )
+        self.assertContains(
+            invoice_response,
+            f'href="{reverse("billing:invoice_list")}"',
+        )
 
     def test_status_filter_and_search(self):
         today = timezone.localdate()

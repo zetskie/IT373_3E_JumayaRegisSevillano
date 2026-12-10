@@ -3,17 +3,20 @@ from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Count, DecimalField, ExpressionWrapper, F, OuterRef, Q, Subquery, Sum, Value
 from django.db.models.functions import Coalesce
-from django.shortcuts import get_object_or_404, redirect, render
+from django.shortcuts import get_object_or_404, redirect, render, reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from .forms import CustomerForm, InvoiceForm, InvoiceItemFormSet
 from .models import Customer, Invoice, InvoiceItem
+
+User = get_user_model()
 
 PER_PAGE = 8
 QUERY_LIMIT = 80
@@ -267,6 +270,11 @@ def customer_list(request):
     order = _choice(request, 'order', {'asc', 'desc'}, warnings, 'Sort direction')
     owner = _owner_param(request, warnings)
     has_address = _choice(request, 'has_address', {'yes', 'no'}, warnings, 'Address filter')
+    created_from = _date_param(request, 'created_from', warnings, 'Added from')
+    created_to = _date_param(request, 'created_to', warnings, 'Added to')
+    created_from, created_to = _ordered_range(
+        created_from, created_to, warnings, 'The added-date range',
+    )
     customers = scoped(
         Customer.objects.select_related('owner').annotate(invoice_count=Count('invoices')),
         request.user,
@@ -291,6 +299,10 @@ def customer_list(request):
         customers = customers.filter(address='')
     if owner:
         customers = customers.filter(owner__username__icontains=owner)
+    if created_from:
+        customers = customers.filter(created_at__date__gte=created_from)
+    if created_to:
+        customers = customers.filter(created_at__date__lte=created_to)
     ordering = {
         'name': ['name'],
         'newest': ['-created_at'],
@@ -298,7 +310,9 @@ def customer_list(request):
     }
     customers = customers.order_by(*_directed(ordering[sort], order))
     page, querystring = paginate(request, customers)
-    filters_open = bool(invoices or contact or has_address or owner)
+    filters_open = bool(
+        invoices or contact or has_address or owner or created_from or created_to
+    )
     return render(request, 'billing/customer_list.html', {
         'page_obj': page,
         'querystring': querystring,
@@ -310,28 +324,54 @@ def customer_list(request):
         'order': order,
         'owner': owner,
         'has_address': has_address,
+        'created_from': created_from.isoformat() if created_from else '',
+        'created_to': created_to.isoformat() if created_to else '',
         'filter_warnings': warnings,
-        'filters_open': filters_open,
+        'filters_open': bool(
+            invoices or contact or has_address or owner or created_from or created_to
+        ),
         'filters_active': bool(
-            query or field or filters_open or order or sort != 'name'
+            query or field or invoices or contact or has_address or owner
+            or created_from or created_to or order or sort != 'name'
         ),
     })
 
 
 @login_required
 def customer_create(request):
+    owner_id = request.POST.get('owner_id') if request.method == 'POST' else request.GET.get('owner_id')
+    customer_owner = request.user
+    if request.user.is_staff and owner_id:
+        customer_owner = get_object_or_404(User, pk=owner_id)
+    return_to_invoice = (
+        request.POST.get('return_to_invoice') == '1'
+        if request.method == 'POST'
+        else request.GET.get('return_to_invoice') == '1'
+    )
     if request.method == 'POST':
-        form = CustomerForm(request.POST, user=request.user)
+        form = CustomerForm(request.POST, user=customer_owner)
         if form.is_valid():
             customer = form.save(commit=False)
-            customer.owner = request.user
+            customer.owner = customer_owner
             customer.save()
             messages.success(request, f'Customer "{customer.name}" was added.')
+            if return_to_invoice:
+                return redirect(f"{reverse('billing:invoice_create')}?owner_id={customer_owner.pk}")
             return redirect('billing:customer_detail', pk=customer.pk)
         messages.error(request, 'Please correct the errors below.')
     else:
-        form = CustomerForm(user=request.user)
-    return render(request, 'billing/customer_form.html', {'form': form, 'title': 'Add customer'})
+        form = CustomerForm(user=customer_owner)
+    back_url = reverse('billing:customer_list')
+    if return_to_invoice:
+        back_url = f"{reverse('billing:invoice_create')}?owner_id={customer_owner.pk}"
+    return render(request, 'billing/customer_form.html', {
+        'form': form,
+        'title': 'Add customer',
+        'customer_owner': customer_owner if request.user.is_staff else None,
+        'owner_id': customer_owner.pk if request.user.is_staff else '',
+        'return_to_invoice': return_to_invoice,
+        'back_url': back_url,
+    })
 
 
 @login_required
@@ -357,6 +397,7 @@ def customer_update(request, pk):
         form = CustomerForm(instance=customer, user=request.user)
     return render(request, 'billing/customer_form.html', {
         'form': form, 'title': 'Edit customer', 'customer': customer,
+        'back_url': reverse('billing:customer_list'),
     })
 
 
@@ -397,6 +438,9 @@ def invoice_list(request):
     tax = _choice(request, 'tax', {'yes', 'no'}, warnings, 'Tax filter')
     customer_name = _search_text(request, 'customer', warnings, 'Company name')
     owner = _owner_param(request, warnings)
+    selected_owner = None
+    if request.user.is_staff and owner:
+        selected_owner = User.objects.filter(username__iexact=owner).first()
     issued_from = _date_param(request, 'issued_from', warnings, 'Issued from')
     issued_to = _date_param(request, 'issued_to', warnings, 'Issued to')
     due_from = _date_param(request, 'due_from', warnings, 'Due from')
@@ -479,6 +523,7 @@ def invoice_list(request):
         'due_window': due_window,
         'tax': tax,
         'owner': owner,
+        'selected_owner_id': selected_owner.pk if selected_owner else '',
         'issued_from': issued_from.isoformat() if issued_from else '',
         'issued_to': issued_to.isoformat() if issued_to else '',
         'due_from': due_from.isoformat() if due_from else '',
@@ -493,8 +538,29 @@ def invoice_list(request):
 
 @login_required
 def invoice_create(request):
+    owner_id = request.POST.get('owner_id') if request.method == 'POST' else request.GET.get('owner_id')
+    customer_owner = request.user
+    if request.user.is_staff and owner_id:
+        customer_owner = get_object_or_404(User, pk=owner_id)
+    selected_customer = None
+    if request.method == 'GET' and request.GET.get('customer_id'):
+        customers = scoped(
+            Customer.objects.select_related('owner'),
+            request.user,
+        )
+        if request.user.is_staff and owner_id:
+            customers = customers.filter(owner_id=owner_id)
+        selected_customer = get_object_or_404(
+            customers, pk=request.GET['customer_id'],
+        )
+        if request.user.is_staff:
+            customer_owner = selected_customer.owner
+            owner_id = str(customer_owner.pk)
+    users = User.objects.order_by('username') if request.user.is_staff else ()
     if request.method == 'POST':
-        form = InvoiceForm(request.POST, user=request.user)
+        form = InvoiceForm(
+            request.POST, user=request.user, customer_owner=customer_owner if request.user.is_staff else None,
+        )
         formset = InvoiceItemFormSet(request.POST, instance=Invoice())
         if form.is_valid() and formset.is_valid():
             with transaction.atomic():
@@ -506,10 +572,18 @@ def invoice_create(request):
             return redirect('billing:invoice_detail', pk=invoice.pk)
         messages.error(request, 'Please correct the errors below.')
     else:
-        form = InvoiceForm(user=request.user)
+        form = InvoiceForm(
+            user=request.user, customer_owner=customer_owner if request.user.is_staff else None,
+            initial={'customer': selected_customer.pk} if selected_customer else None,
+        )
         formset = InvoiceItemFormSet(instance=Invoice())
     return render(request, 'billing/invoice_form.html', {
-        'form': form, 'formset': formset, 'title': 'New invoice',
+        'form': form,
+        'formset': formset,
+        'title': 'New invoice',
+        'users': users,
+        'customer_owner': customer_owner if request.user.is_staff and owner_id else None,
+        'owner_id': customer_owner.pk if request.user.is_staff and owner_id else '',
     })
 
 
@@ -530,7 +604,10 @@ def invoice_detail(request, pk):
 def invoice_update(request, pk):
     invoice = get_object_or_404(scoped(Invoice.objects.all(), request.user), pk=pk)
     if request.method == 'POST':
-        form = InvoiceForm(request.POST, instance=invoice, user=request.user)
+        form = InvoiceForm(
+            request.POST, instance=invoice, user=request.user,
+            customer_owner=invoice.customer.owner,
+        )
         formset = InvoiceItemFormSet(request.POST, instance=invoice)
         if form.is_valid() and formset.is_valid():
             with transaction.atomic():
@@ -540,11 +617,14 @@ def invoice_update(request, pk):
             return redirect('billing:invoice_detail', pk=invoice.pk)
         messages.error(request, 'Please correct the errors below.')
     else:
-        form = InvoiceForm(instance=invoice, user=request.user)
+        form = InvoiceForm(
+            instance=invoice, user=request.user, customer_owner=invoice.customer.owner,
+        )
         formset = InvoiceItemFormSet(instance=invoice)
     return render(request, 'billing/invoice_form.html', {
         'form': form, 'formset': formset, 'invoice': invoice,
         'title': f'Edit invoice {invoice.number}',
+        'customer_owner': invoice.customer.owner if request.user.is_staff else None,
     })
 
 

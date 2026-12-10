@@ -2,16 +2,18 @@
 {% block title %}{{ customer.name }}{% endblock %}
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
-  <div class="d-flex align-items-center gap-3">
-    <span class="avatar-lg avatar">{{ customer.initials }}</span>
-    <div>
-      <p class="hero-kicker mb-1">Customer</p>
-      <h1 class="page-title mb-0">{{ customer.name }}</h1>
+  <a class="btn btn-ghost" href="{% url 'billing:customer_list' %}">&larr; Back to Customers</a>
+  <div class="d-flex flex-wrap gap-2 justify-content-end">
+    <div class="dropdown">
+      <button class="actions-menu-btn dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Customer actions">
+        &#8942;
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end">
+        <li><a class="dropdown-item" href="{% url 'billing:customer_update' customer.pk %}">Edit</a></li>
+        <li><hr class="dropdown-divider"></li>
+        <li><a class="dropdown-item text-danger" href="{% url 'billing:customer_delete' customer.pk %}">Delete</a></li>
+      </ul>
     </div>
-  </div>
-  <div class="d-flex gap-2">
-    <a class="btn btn-ghost" href="{% url 'billing:customer_update' customer.pk %}">Edit</a>
-    <a class="btn btn-outline-danger" href="{% url 'billing:customer_delete' customer.pk %}">Delete</a>
   </div>
 </div>
 
@@ -19,6 +21,13 @@
   <div class="col-lg-4">
     <div class="card">
       <div class="card-body p-4">
+        <div class="d-flex align-items-center gap-3 mb-4">
+          <span class="avatar-lg avatar">{{ customer.initials }}</span>
+          <div class="customer-card-identity">
+            <p class="hero-kicker mb-1">Customer</p>
+            <h1 class="customer-card-heading mb-0">{{ customer.name }}</h1>
+          </div>
+        </div>
         <h2 class="h5">Contact details</h2>
         <dl class="mb-0">
           <dt class="text-body-secondary small">Email</dt><dd>{{ customer.email|default:"-" }}</dd>
@@ -34,7 +43,7 @@
       <div class="card-body p-4">
         <div class="d-flex justify-content-between align-items-center mb-2">
           <h2 class="h5 mb-0">Invoice history</h2>
-          <a class="btn btn-sm btn-primary" href="{% url 'billing:invoice_create' %}">New invoice</a>
+          <a class="btn btn-sm btn-primary" href="{% url 'billing:invoice_create' %}?customer_id={{ customer.pk }}{% if user.is_staff %}&amp;owner_id={{ customer.owner_id }}{% endif %}">New invoice</a>
         </div>
         <div class="table-responsive">
           <table class="table table-hover align-middle mb-0">

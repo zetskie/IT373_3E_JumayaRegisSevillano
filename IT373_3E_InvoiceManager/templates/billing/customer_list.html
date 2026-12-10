@@ -87,6 +87,14 @@
       <input id="customer-owner" type="search" name="owner" value="{{ owner }}" maxlength="80" placeholder="Username" pattern="[A-Za-z0-9@.+_\-]*" title="Letters, numbers, and @ . + - _">
     </div>
     {% endif %}
+    <div>
+      <label for="customer-added-from">Added from</label>
+      <input id="customer-added-from" type="date" name="created_from" value="{{ created_from }}">
+    </div>
+    <div>
+      <label for="customer-added-to">Added to</label>
+      <input id="customer-added-to" type="date" name="created_to" value="{{ created_to }}">
+    </div>
   </div>
   <p class="finder-note" hidden></p>
 </form>
@@ -95,7 +103,7 @@
   <div class="table-responsive">
     <table class="table table-hover align-middle mb-0">
       <thead>
-        <tr><th>Company Name</th><th>Email</th><th>Phone</th>{% if user.is_staff %}<th>Owner</th>{% endif %}<th class="text-end">Invoices</th><th class="text-end">Actions</th></tr>
+        <tr><th>Company Name</th><th>Email</th><th>Phone</th>{% if user.is_staff %}<th>Owner</th>{% endif %}<th>Date added</th><th class="text-end">Invoices</th><th class="text-end">Actions</th></tr>
       </thead>
       <tbody>
         {% for customer in page_obj %}
@@ -109,10 +117,20 @@
           <td>{{ customer.email|default:"-" }}</td>
           <td>{{ customer.formatted_phone|default:"-" }}</td>
           {% if user.is_staff %}<td>{{ customer.owner.username }}</td>{% endif %}
+          <td>{{ customer.created_at|date:"M d, Y" }}</td>
           <td class="text-end">{{ customer.invoice_count }}</td>
           <td class="text-end text-nowrap">
-            <a class="btn btn-sm btn-ghost" href="{% url 'billing:customer_update' customer.pk %}">Edit</a>
-            <a class="btn btn-sm btn-outline-danger" href="{% url 'billing:customer_delete' customer.pk %}">Delete</a>
+            <div class="dropdown d-inline-block">
+              <button class="actions-menu-btn dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Actions for {{ customer.name }}">
+                &#8942;
+              </button>
+              <ul class="dropdown-menu dropdown-menu-end">
+                <li><a class="dropdown-item" href="{{ customer.get_absolute_url }}">View</a></li>
+                <li><a class="dropdown-item" href="{% url 'billing:customer_update' customer.pk %}">Edit</a></li>
+                <li><hr class="dropdown-divider"></li>
+                <li><a class="dropdown-item text-danger" href="{% url 'billing:customer_delete' customer.pk %}">Delete</a></li>
+              </ul>
+            </div>
           </td>
         </tr>
         {% empty %}

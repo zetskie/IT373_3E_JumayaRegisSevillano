@@ -2,7 +2,7 @@
 {% block title %}Invoice {{ invoice.number }}{% endblock %}
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2 no-print">
-  <a href="{% url 'billing:invoice_list' %}" class="text-decoration-none text-body-secondary">&larr; Invoice history</a>
+  <a href="{% url 'billing:invoice_list' %}" class="btn btn-ghost">&larr; Back to Invoices</a>
   <div class="d-flex flex-wrap gap-2">
     {% if invoice.status != 'paid' %}
     <form method="post" action="{% url 'billing:invoice_status' invoice.pk %}">
@@ -24,8 +24,16 @@
       <button class="btn btn-outline-primary" type="submit">Issue invoice</button>
     </form>
     {% endif %}
-    <a class="btn btn-ghost" href="{% url 'billing:invoice_update' invoice.pk %}">Edit</a>
-    <a class="btn btn-outline-danger" href="{% url 'billing:invoice_delete' invoice.pk %}">Delete</a>
+    <div class="dropdown">
+      <button class="actions-menu-btn dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Invoice actions">
+        &#8942;
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end">
+        <li><a class="dropdown-item" href="{% url 'billing:invoice_update' invoice.pk %}">Edit</a></li>
+        <li><hr class="dropdown-divider"></li>
+        <li><a class="dropdown-item text-danger" href="{% url 'billing:invoice_delete' invoice.pk %}">Delete</a></li>
+      </ul>
+    </div>
     <button type="button" class="btn btn-primary" onclick="window.print()">Print</button>
   </div>
 </div>

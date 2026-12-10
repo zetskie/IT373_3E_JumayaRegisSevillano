@@ -193,14 +193,21 @@ class InvoiceForm(BootstrapMixin, forms.ModelForm):
             },
         }
 
-    def __init__(self, *args, user=None, **kwargs):
+    def __init__(self, *args, user=None, customer_owner=None, **kwargs):
         super().__init__(*args, **kwargs)
-        customers = Customer.objects.all()
-        # Regular users can only bill their own customers.
-        if user is not None and not user.is_staff:
+        customers = Customer.objects.select_related('owner')
+        if self.instance.pk:
+            customers = customers.filter(owner=self.instance.customer.owner)
+        elif user is not None and user.is_staff:
+            customers = customers.filter(owner=customer_owner) if customer_owner else customers.none()
+        elif user is not None:
             customers = customers.filter(owner=user)
         self.fields['customer'].queryset = customers
         self.fields['customer'].empty_label = 'Select a customer'
+        self.fields['customer'].label_from_instance = (
+            lambda customer: f'{customer.name} ({customer.owner.get_full_name() or customer.owner.username})'
+            if user is not None and user.is_staff else customer.name
+        )
 
     def clean_issue_date(self):
         issue = self.cleaned_data.get('issue_date')

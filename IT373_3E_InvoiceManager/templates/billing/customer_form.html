@@ -3,12 +3,20 @@
 {% block content %}
 <div class="row justify-content-center">
   <div class="col-lg-7">
+    <div class="mb-3">
+      <a class="btn btn-ghost" href="{{ back_url }}">&larr; {% if return_to_invoice %}Back to Invoices{% else %}Back to Customers{% endif %}</a>
+    </div>
     <p class="hero-kicker mb-1">Directory</p>
     <h1 class="page-title mb-4">{{ title }}</h1>
+    {% if customer_owner %}
+    <div class="app-notice mb-3">This customer will belong to <strong>{{ customer_owner.get_full_name|default:customer_owner.username }}</strong> ({{ customer_owner.username }}).</div>
+    {% endif %}
     <div class="card">
       <div class="card-body p-4">
         <form method="post">
           {% csrf_token %}
+          {% if owner_id %}<input type="hidden" name="owner_id" value="{{ owner_id }}">{% endif %}
+          {% if return_to_invoice %}<input type="hidden" name="return_to_invoice" value="1">{% endif %}
           {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
           {% include 'partials/_field.html' with field=form.name %}
           {% include 'partials/_field.html' with field=form.email %}
@@ -18,7 +26,7 @@
           </div>
           {% include 'partials/_field.html' with field=form.address %}
           <button type="submit" class="btn btn-primary">Save customer</button>
-          <a class="btn btn-ghost" href="{% if customer %}{{ customer.get_absolute_url }}{% else %}{% url 'billing:customer_list' %}{% endif %}">Cancel</a>
+          <a class="btn btn-ghost" href="{{ back_url }}">Cancel</a>
         </form>
       </div>
     </div>

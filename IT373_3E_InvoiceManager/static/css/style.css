@@ -253,6 +253,25 @@ html[data-bs-theme="light"] .kpi-card.accent {
   letter-spacing: -0.045em;
   font-size: clamp(1.8rem, 3vw, 2.4rem);
 }
+.customer-card-heading {
+  font-size: clamp(1.45rem, 2vw, 1.7rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.customer-card-identity { min-width: 0; }
+.app-notice {
+  padding: .85rem 1rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 1rem;
+  background: var(--surface-2);
+  color: var(--bs-body-color);
+}
+.app-notice a {
+  color: var(--accent-strong);
+  font-weight: 700;
+}
 
 .panel-light {
   background: var(--panel-light);
@@ -488,6 +507,24 @@ select option {
   color: var(--bs-body-color);
   background: var(--surface-hover);
 }
+.actions-menu-btn {
+  width: 2.35rem;
+  height: 2.35rem;
+  padding: 0;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--bs-body-color);
+  font-size: 1.25rem;
+  line-height: 1;
+  text-align: center;
+}
+.actions-menu-btn:hover,
+.actions-menu-btn:focus-visible {
+  background: var(--surface-hover);
+  color: var(--bs-body-color);
+}
+.actions-menu-btn::after { display: none; }
 
 .chart-box { position: relative; max-width: 280px; margin: 0 auto; }
 
