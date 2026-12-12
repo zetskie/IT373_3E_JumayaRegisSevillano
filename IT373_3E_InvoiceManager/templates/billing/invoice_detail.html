@@ -66,13 +66,14 @@
     </div>
 
     <div class="table-responsive">
-      <table class="table align-middle">
-        <thead><tr><th>Description</th><th class="text-end">Qty</th><th class="text-end">Unit price</th><th class="text-end">Amount</th></tr></thead>
+      <table class="table align-middle invoice-items-table">
+        <thead><tr><th>Description</th><th class="text-end">Qty</th><th>Unit</th><th class="text-end">Unit price</th><th class="text-end">Amount</th></tr></thead>
         <tbody>
           {% for item in invoice.items.all %}
           <tr>
             <td>{{ item.description }}</td>
             <td class="text-end">{{ item.quantity|floatformat:"-2" }}</td>
+            <td>{% if item.unit %}{{ item.unit }}{% endif %}</td>
             <td class="text-end">&#8369;{{ item.unit_price|floatformat:"2g" }}</td>
             <td class="text-end">&#8369;{{ item.line_total|floatformat:"2g" }}</td>
           </tr>

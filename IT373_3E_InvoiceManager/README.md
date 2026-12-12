@@ -5,9 +5,9 @@ Section: 3E
 
 Group members:
 
-1. ______________________ (Member A: Data and Access)
-2. ______________________ (Member B: Logic and Features)
-3. ______________________ (Member C: Interface and Quality)
+1. Hart Niño Regis (Member A: Data and Access)
+2. Anthony Jumaya (Member B: Logic and Features)
+3. Marianne Joy Sevillano (Member C: Interface and Quality)
 
 A Django web application for keeping customers, invoices and payment status in one place.
 It runs completely on a local computer: no GitHub, no external API, no payment processing.
@@ -19,6 +19,7 @@ to look styled. Everything else works offline.
 - Register, log in and log out (`django.contrib.auth`), with different menus for logged-in and logged-out visitors
 - Customer CRUD (create, read, update, delete) with a delete confirmation page
 - Invoices with issue date, due date, tax rate and any number of line items
+- Unit-of-measurement dropdown defaults to No unit; No unit and Pieces (PCS) quantities must be whole numbers, while other measurements allow fractional quantities
 - Subtotal, tax amount and total calculated automatically (live in the form, verified on the server)
 - Status tracking: draft, unpaid, paid, overdue. Unpaid invoices past their due date become overdue automatically
 - "Mark as paid", "Mark as unpaid" and "Issue invoice" buttons on the invoice page
@@ -106,7 +107,7 @@ requirements.txt
 
 - **Customer**: owner (User), name, email, phone, address, created_at
 - **Invoice**: customer, number (INV-00001 style, globally unique), billing_name, billing_email, billing_address, issue_date, due_date, status, tax_rate, notes
-- **InvoiceItem**: invoice, description, quantity, unit_price (line total is calculated)
+- **InvoiceItem**: invoice, description, quantity, measurement unit (defaults to No unit; decimals allowed for non-PCS units), unit_price (line total is calculated)
 
 An invoice does not have its own owner. It belongs to whoever owns its customer. Bill-to name, email, and address are copied onto the invoice when it is created, while it is still a draft, and again if the billed customer changes. Editing the customer later does not change issued invoices. A customer cannot be deleted while it still has invoices (protected relation). Deleting an invoice deletes its line items.
 

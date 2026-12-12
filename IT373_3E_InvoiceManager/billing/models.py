@@ -199,6 +199,24 @@ class Invoice(models.Model):
 class InvoiceItem(models.Model):
     """One line on an invoice."""
 
+    UNIT_CHOICES = (
+        ('', 'No unit (whole quantity)'),
+        ('BOX', 'Boxes (BOX)'),
+        ('CM', 'Centimeters (CM)'),
+        ('DAY', 'Days (DAY)'),
+        ('G', 'Grams (G)'),
+        ('HR', 'Hours (HR)'),
+        ('KG', 'Kilograms (KG)'),
+        ('L', 'Liters (L)'),
+        ('M', 'Meters (M)'),
+        ('ML', 'Milliliters (ML)'),
+        ('OZ', 'Ounces (OZ)'),
+        ('PACK', 'Packs (PACK)'),
+        ('PCS', 'Pieces (PCS)'),
+        ('LB', 'Pounds (LB)'),
+        ('SET', 'Sets (SET)'),
+    )
+
     invoice = models.ForeignKey(
         Invoice, on_delete=models.CASCADE, related_name='items'
     )
@@ -207,8 +225,12 @@ class InvoiceItem(models.Model):
         max_digits=8,
         decimal_places=2,
         default=Decimal('1.00'),
-        validators=[MinValueValidator(Decimal('0.01'))],
+        validators=[
+            MinValueValidator(Decimal('0.01')),
+            MaxValueValidator(Decimal('999999.99')),
+        ],
     )
+    unit = models.CharField(max_length=20, blank=True, choices=UNIT_CHOICES, default='')
     unit_price = models.DecimalField(
         max_digits=10,
         decimal_places=2,

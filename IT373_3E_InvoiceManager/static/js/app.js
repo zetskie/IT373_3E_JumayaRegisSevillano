@@ -139,6 +139,17 @@
     return Math.round((value + Number.EPSILON) * 100) / 100;
   }
 
+  function syncQuantityStep(row) {
+    var unit = row.querySelector('select[name$="-unit"]');
+    var quantity = row.querySelector('input[name$="-quantity"]');
+    if (!unit || !quantity) { return; }
+    var abbreviation = row.querySelector('.unit-selected-abbreviation');
+    if (abbreviation) { abbreviation.textContent = unit.value || 'No unit'; }
+    var allowsDecimals = unit.value && unit.value !== 'PCS';
+    quantity.step = allowsDecimals ? '0.01' : '1';
+    quantity.inputMode = allowsDecimals ? 'decimal' : 'numeric';
+  }
+
   function recalc() {
     var subtotal = 0;
     var rows = body.querySelectorAll('tr.item-row');
@@ -164,7 +175,15 @@
     var index = parseInt(totalForms.value, 10);
     body.insertAdjacentHTML('beforeend', template.innerHTML.replace(/__prefix__/g, index));
     totalForms.value = index + 1;
+    syncQuantityStep(body.lastElementChild);
     recalc();
+  });
+
+  body.querySelectorAll('tr.item-row').forEach(syncQuantityStep);
+  form.addEventListener('change', function (event) {
+    if (event.target.matches('select[name$="-unit"]')) {
+      syncQuantityStep(event.target.closest('tr.item-row'));
+    }
   });
 
   form.addEventListener('click', function (event) {

@@ -41,6 +41,6 @@ class InvoiceAdmin(admin.ModelAdmin):
 
 @admin.register(InvoiceItem)
 class InvoiceItemAdmin(admin.ModelAdmin):
-    list_display = ('invoice', 'description', 'quantity', 'unit_price')
-    search_fields = ('description', 'invoice__number')
-    list_filter = ('invoice__status',)
+    list_display = ('invoice', 'description', 'quantity', 'unit', 'unit_price')
+    search_fields = ('description', 'unit', 'invoice__number')
+    list_filter = ('unit', 'invoice__status')

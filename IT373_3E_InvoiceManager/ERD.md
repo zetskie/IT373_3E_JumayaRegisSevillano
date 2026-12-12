@@ -53,6 +53,7 @@ erDiagram
         bigint invoice_id FK
         varchar(200) description
         decimal(8,2) quantity
+        varchar(20) unit "Dropdown, defaults to No unit; PCS and blank quantities are whole numbers, other units allow decimals"
         decimal(10,2) unit_price
     }
 ```

@@ -257,13 +257,14 @@ class InvoiceForm(BootstrapMixin, forms.ModelForm):
 class InvoiceItemForm(BootstrapMixin, forms.ModelForm):
     class Meta:
         model = InvoiceItem
-        fields = ['description', 'quantity', 'unit_price']
+        fields = ['description', 'quantity', 'unit', 'unit_price']
         widgets = {
             'description': forms.TextInput(attrs={
                 'placeholder': 'Item or service',
                 'maxlength': '200',
             }),
-            'quantity': forms.NumberInput(attrs={'step': '0.01', 'min': '0.01', 'max': '999999.99'}),
+            'quantity': forms.NumberInput(attrs={'step': '0.01', 'min': '0.01', 'max': '999999.99', 'inputmode': 'decimal'}),
+            'unit': forms.Select(),
             'unit_price': forms.NumberInput(attrs={'step': '0.01', 'min': '0', 'max': '9999999.99'}),
         }
         error_messages = {
@@ -276,6 +277,7 @@ class InvoiceItemForm(BootstrapMixin, forms.ModelForm):
                 'invalid': 'Enter a quantity using numbers only.',
                 'max_decimal_places': 'Quantity can have at most 2 decimal places.',
             },
+            'unit': {'max_length': 'Unit cannot be longer than 20 characters.'},
             'unit_price': {
                 'required': 'Enter a unit price.',
                 'invalid': 'Enter a unit price using numbers only.',
@@ -305,6 +307,10 @@ class InvoiceItemForm(BootstrapMixin, forms.ModelForm):
             raise forms.ValidationError('Quantity cannot be higher than 999,999.99.')
         return quantity
 
+    def clean_unit(self):
+        unit = self.cleaned_data.get('unit', '').strip().upper()
+        return unit
+
     def clean_unit_price(self):
         price = self.cleaned_data.get('unit_price')
         if price is None:
@@ -320,6 +326,9 @@ class InvoiceItemForm(BootstrapMixin, forms.ModelForm):
     def clean(self):
         cleaned = super().clean()
         quantity, price = cleaned.get('quantity'), cleaned.get('unit_price')
+        unit = cleaned.get('unit', '')
+        if quantity is not None and unit in ('', 'PCS') and quantity != quantity.to_integral_value():
+            self.add_error('quantity', 'Pieces and no unit require a whole-number quantity.')
         if quantity is not None and price is not None and quantity * price > MAX_LINE_TOTAL:
             self.add_error('quantity', 'This line total is too large. Lower the quantity or the price.')
         return cleaned

@@ -49,7 +49,7 @@
     <div class="panel-light h-100">
       <div class="d-flex justify-content-between align-items-center mb-2">
         <h2 class="h5 mb-0">Unpaid invoices</h2>
-        <a class="small" href="{% url 'billing:invoice_list' %}?status=unpaid">View all</a>
+        <a class="small dashboard-view-all" href="{% url 'billing:invoice_list' %}?status=unpaid">View all</a>
       </div>
       {% for invoice in unpaid_invoices %}
       <a class="invoice-row"
@@ -140,7 +140,7 @@
       <div class="card-body">
         <div class="d-flex justify-content-between align-items-center mb-2">
           <h2 class="h5 mb-0">Recent invoices</h2>
-          <a href="{% url 'billing:invoice_list' %}" class="small">View all</a>
+          <a href="{% url 'billing:invoice_list' %}" class="small dashboard-view-all">View all</a>
         </div>
         {% if recent %}
         <div class="table-responsive">

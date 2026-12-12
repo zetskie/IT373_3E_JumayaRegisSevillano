@@ -436,6 +436,71 @@ class InvoiceCrudTests(BillingTestCase):
         self.assertEqual(invoice.subtotal, Decimal('300.00'))
         self.assertEqual(invoice.total, Decimal('330.00'))
 
+    def test_invoice_quantity_is_whole_for_pieces(self):
+        self.login(self.alice)
+        data = invoice_post_data(
+            self.customer,
+            **{'items-0-quantity': '2.38', 'items-0-unit': 'PCS'},
+        )
+        response = self.client.post(reverse('billing:invoice_create'), data)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Pieces and no unit require a whole-number quantity')
+        self.assertEqual(Invoice.objects.count(), 1)
+
+    def test_invoice_quantity_is_whole_when_unit_is_blank(self):
+        self.login(self.alice)
+        data = invoice_post_data(
+            self.customer,
+            **{'items-0-quantity': '2.38', 'items-0-unit': ''},
+        )
+        response = self.client.post(reverse('billing:invoice_create'), data)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Pieces and no unit require a whole-number quantity')
+        self.assertEqual(Invoice.objects.count(), 1)
+
+    def test_invoice_quantity_accepts_decimal_with_unit(self):
+        self.login(self.alice)
+        data = invoice_post_data(
+            self.customer,
+            **{'items-0-quantity': '2.38', 'items-0-unit': 'KG'},
+        )
+        response = self.client.post(reverse('billing:invoice_create'), data)
+        self.assertRedirects(
+            response,
+            reverse(
+                'billing:invoice_detail',
+                args=[Invoice.objects.exclude(pk=self.invoice.pk).get().pk],
+            ),
+        )
+        item = InvoiceItem.objects.exclude(invoice=self.invoice).get()
+        self.assertEqual(item.quantity, Decimal('2.38'))
+        self.assertEqual(item.unit, 'KG')
+
+    def test_invoice_detail_shows_unit_abbreviation_in_its_own_column(self):
+        item = self.invoice.items.first()
+        item.quantity = Decimal('2.38')
+        item.unit = 'KG'
+        item.save()
+        self.login(self.alice)
+        response = self.client.get(reverse('billing:invoice_detail', args=[self.invoice.pk]))
+        self.assertContains(response, '<th>Unit</th>', html=True)
+        self.assertRegex(
+            response.content.decode(),
+            r'<td class="text-end">2\.38</td>\s*<td>KG</td>\s*<td class="text-end">',
+        )
+
+    def test_unit_dropdown_has_common_measurements(self):
+        self.login(self.alice)
+        response = self.client.get(reverse('billing:invoice_create'))
+        self.assertContains(response, 'No unit (whole quantity)')
+        self.assertContains(response, 'Kilograms (KG)')
+        self.assertContains(response, 'Pieces (PCS)')
+        unit_field = response.context['formset'].empty_form['unit']
+        self.assertEqual(unit_field.value(), '')
+        labels = [label for _value, label in unit_field.field.choices]
+        self.assertEqual(labels[0], 'No unit (whole quantity)')
+        self.assertEqual(labels[1:], sorted(labels[1:], key=str.casefold))
+
     def test_due_date_before_issue_date_is_rejected(self):
         self.login(self.alice)
         today = timezone.localdate()

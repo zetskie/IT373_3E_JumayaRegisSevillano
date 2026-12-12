@@ -57,6 +57,16 @@ body {
 
 a, .btn-link { color: var(--link-color); }
 a:hover, .btn-link:hover { color: var(--link-hover-color); }
+.dashboard-view-all,
+.dashboard-view-all:active {
+  text-decoration: none;
+}
+.dashboard-view-all:hover,
+.dashboard-view-all:focus,
+.dashboard-view-all:focus-visible {
+  color: var(--accent-strong);
+  text-decoration: none;
+}
 
 .app-body { min-height: 100vh; }
 
@@ -160,6 +170,7 @@ html[data-bs-theme="light"] .navbar-toggler-icon { filter: none; }
   background: var(--surface-2);
   border: 0;
   color: var(--bs-body-color);
+  text-decoration: none;
 }
 .btn-ghost:hover,
 .btn-ghost:focus-visible,
@@ -167,6 +178,11 @@ html[data-bs-theme="light"] .navbar-toggler-icon { filter: none; }
 .icon-btn:focus-visible {
   background: var(--surface-hover);
   color: var(--bs-body-color);
+}
+.btn-ghost:hover,
+.btn-ghost:focus,
+.btn-ghost:focus-visible {
+  text-decoration: none;
 }
 .icon-btn {
   width: 2.4rem;
@@ -316,6 +332,16 @@ html[data-bs-theme="light"] .kpi-card.accent {
   font-weight: 700;
   border-bottom-color: var(--bs-border-color);
 }
+.invoice-items-table th:nth-child(2),
+.invoice-items-table td:nth-child(2) {
+  min-width: 5.5rem;
+  padding-right: 1.25rem;
+}
+.invoice-items-table th:nth-child(3),
+.invoice-items-table td:nth-child(3) {
+  min-width: 5rem;
+  padding-left: 1.25rem;
+}
 .table-hover > tbody > tr:hover > * { --bs-table-hover-bg: var(--surface-2); }
 .table a { color: inherit; font-weight: 600; text-decoration: none; }
 .table a:not(.btn):hover { color: var(--accent); }
@@ -330,6 +356,32 @@ html[data-bs-theme="light"] .kpi-card.accent {
 select option {
   background-color: var(--surface-2);
   color: var(--bs-body-color);
+}
+.unit-select-wrap {
+  position: relative;
+}
+.unit-select-wrap .form-select {
+  color: transparent;
+}
+.unit-select-wrap .form-select:focus {
+  color: var(--bs-body-color);
+}
+.unit-selected-abbreviation {
+  position: absolute;
+  top: 50%;
+  left: .95rem;
+  max-width: calc(100% - 2.5rem);
+  overflow: hidden;
+  color: var(--bs-body-color);
+  font-size: .875rem;
+  line-height: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.unit-select-wrap .form-select:focus + .unit-selected-abbreviation {
+  display: none;
 }
 .form-control:focus, .form-select:focus {
   box-shadow: 0 0 0 .2rem var(--accent-soft);

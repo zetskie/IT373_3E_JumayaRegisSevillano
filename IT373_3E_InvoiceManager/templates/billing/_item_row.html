@@ -9,6 +9,13 @@
     {{ iform.quantity }}
     {% for error in iform.quantity.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
   </td>
+  <td style="width: 110px;">
+    <div class="unit-select-wrap">
+      {{ iform.unit }}
+      <span class="unit-selected-abbreviation" aria-hidden="true"></span>
+    </div>
+    {% for error in iform.unit.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+  </td>
   <td style="width: 160px;">
     {{ iform.unit_price }}
     {% for error in iform.unit_price.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}

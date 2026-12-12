@@ -37,25 +37,25 @@ CUSTOMERS = {
 # (customer index, days since issue, payment terms in days, status, tax %, items)
 INVOICES = {
     'maria': [
-        (0, 75, 30, 'paid', 12, [('Roasted beans 1kg (house blend)', 20, '420.00'), ('Delivery fee', 1, '250.00')]),
-        (1, 60, 15, 'paid', 12, [('Cement 40kg bag', 30, '285.00'), ('Hollow blocks', 200, '14.50')]),
-        (2, 45, 30, 'paid', 0, [('Clinic brochure design', 1, '3500.00'), ('Printing 500 pcs', 1, '4200.00')]),
-        (3, 40, 14, 'overdue', 12, [('Tarpaulin 4x6 ft', 3, '1200.00'), ('Business cards (box of 500)', 2, '650.00')]),
+        (0, 75, 30, 'paid', 12, [('Roasted beans 1kg (house blend)', 20, '420.00', 'KG'), ('Delivery fee', 1, '250.00')]),
+        (1, 60, 15, 'paid', 12, [('Cement 40kg bag', 30, '285.00', 'PCS'), ('Hollow blocks', 200, '14.50', 'PCS')]),
+        (2, 45, 30, 'paid', 0, [('Clinic brochure design', 1, '3500.00'), ('Printing 500 pcs', 500, '8.40', 'PCS')]),
+        (3, 40, 14, 'overdue', 12, [('Tarpaulin 4x6 ft', 3, '1200.00', 'PCS'), ('Business cards (box of 500)', 2, '650.00', 'BOX')]),
         (4, 35, 30, 'unpaid', 12, [('Linen laundry service (weekly)', 4, '2800.00')]),
-        (5, 30, 15, 'overdue', 0, [('Review module printing', 40, '85.00')]),
-        (6, 25, 7, 'paid', 0, [('Weekly fish supply', 4, '3150.00')]),
-        (7, 20, 30, 'unpaid', 12, [('Shelf signage set', 1, '1850.00'), ('Eco bags (printed)', 100, '28.00')]),
-        (0, 14, 30, 'unpaid', 12, [('Roasted beans 1kg (house blend)', 15, '420.00')]),
-        (1, 10, 15, 'unpaid', 12, [('PVC pipe 2 inch', 25, '195.00'), ('Paint 4L white', 6, '780.00')]),
-        (2, 5, 30, 'draft', 0, [('Appointment reminder cards', 300, '3.50')]),
-        (4, 3, 30, 'draft', 12, [('Staff uniform embroidery', 12, '450.00')]),
-        (6, 2, 7, 'unpaid', 0, [('Weekly fish supply', 4, '3250.00')]),
+        (5, 30, 15, 'overdue', 0, [('Review module printing', 40, '85.00', 'PCS')]),
+        (6, 25, 7, 'paid', 0, [('Weekly fish supply', 4, '3150.00', 'KG')]),
+        (7, 20, 30, 'unpaid', 12, [('Shelf signage set', 1, '1850.00', 'SET'), ('Eco bags (printed)', 100, '28.00', 'PCS')]),
+        (0, 14, 30, 'unpaid', 12, [('Roasted beans 1kg (house blend)', 15, '420.00', 'KG')]),
+        (1, 10, 15, 'unpaid', 12, [('PVC pipe 2 inch', 25, '195.00', 'PCS'), ('Paint 4L white', 24, '195.00', 'L')]),
+        (2, 5, 30, 'draft', 0, [('Appointment reminder cards', 300, '3.50', 'PCS')]),
+        (4, 3, 30, 'draft', 12, [('Staff uniform embroidery', 12, '450.00', 'PCS')]),
+        (6, 2, 7, 'unpaid', 0, [('Weekly fish supply', 4, '3250.00', 'KG')]),
     ],
     'juan': [
-        (0, 50, 30, 'paid', 12, [('Brake pad replacement', 2, '1800.00'), ('Labor', 1, '1500.00')]),
-        (1, 28, 14, 'overdue', 0, [('Birthday cakes (order of 6)', 6, '650.00')]),
-        (2, 18, 30, 'unpaid', 12, [('Network cabling', 1, '6500.00'), ('Wi-Fi router setup', 1, '1200.00')]),
-        (3, 6, 30, 'draft', 0, [('Balloon arch package', 1, '5500.00'), ('Table centerpieces', 10, '350.00')]),
+        (0, 50, 30, 'paid', 12, [('Brake pad replacement', 2, '1800.00', 'PCS'), ('Labor', '1.50', '1000.00', 'HR')]),
+        (1, 28, 14, 'overdue', 0, [('Birthday cakes (order of 6)', 6, '650.00', 'PCS')]),
+        (2, 18, 30, 'unpaid', 12, [('Network cabling', 50, '130.00', 'M'), ('Wi-Fi router setup', 2, '600.00', 'HR')]),
+        (3, 6, 30, 'draft', 0, [('Balloon arch package', 1, '5500.00', 'SET'), ('Table centerpieces', 10, '350.00', 'PCS')]),
     ],
 }
 
@@ -91,11 +91,14 @@ class Command(BaseCommand):
                     tax_rate=Decimal(tax),
                     notes='Thank you for your business. Payment is due by the date shown.',
                 )
-                for description, qty, price in items:
+                for item_data in items:
+                    description, qty, price = item_data[:3]
+                    unit = item_data[3] if len(item_data) > 3 else ''
                     InvoiceItem.objects.create(
                         invoice=invoice,
                         description=description,
                         quantity=Decimal(qty),
+                        unit=unit,
                         unit_price=Decimal(price),
                     )
                 invoice_total += 1

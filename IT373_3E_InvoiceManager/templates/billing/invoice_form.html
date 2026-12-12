@@ -67,7 +67,7 @@
       {% if formset.non_form_errors %}<div class="alert alert-danger">{{ formset.non_form_errors }}</div>{% endif %}
       <div class="table-responsive">
         <table class="table align-middle">
-          <thead><tr><th>Description</th><th>Qty</th><th>Unit price</th><th class="text-end">Line total</th><th></th></tr></thead>
+          <thead><tr><th>Description</th><th>Qty</th><th>Unit</th><th>Unit price</th><th class="text-end">Line total</th><th></th></tr></thead>
           <tbody id="items-body">
             {% for iform in formset %}{% include 'billing/_item_row.html' with iform=iform %}{% endfor %}
           </tbody>
